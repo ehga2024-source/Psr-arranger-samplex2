@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PSR-SX Audio Engine &amp; App</title>
+  <style>
+    :root {
+      --bg: #11141a;
+      --panel: #191e27;
+      --panel-2: #212834;
+      --text: #eef2f7;
+      --muted: #9aa6b8;
+      --accent: #3b82f6;
+      --accent-2: #10b981;
+      --danger: #ef4444;
+      --border: #2c3545;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .badge {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: var(--text);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 0.98rem;
+      color: #dbeafe;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button,
+    select,
+    input[type="number"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 0.88rem;
+    }
+
+    button {
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.05s ease;
+    }
+
+    button:hover {
+      background: #2b3444;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    button.success {
+      background: var(--accent-2);
+      border-color: var(--accent-2);
+      color: #08130e;
+      font-weight: 600;
+    }
+
+    button.danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    .slider-item {
+      display: grid;
+      grid-template-columns: 110px 1fr 48px;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .file-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .log {
+      background: #0c0f14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: #93c5fd;
+      max-height: 150px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>PSR-SX Audio Engine &amp; Controller</h1>
+        <div class="status-bar">
+          <span class="badge" id="statusBpm">BPM: 120</span>
+          <span class="badge" id="statusStep">Step: 0</span>
+          <span class="badge" id="statusAudio">Audio: Listo</span>
+          <span class="badge" id="statusMidi">MIDI: 0 disp.</span>
+        </div>
+      </div>
+      <div class="row">
+        <button class="success" id="btnToggleStyle">Play Estilo</button>
+        <button class="danger" id="btnAllNotesOff">All Notes Off</button>
+        <button id="btnMute">Mute</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Tempo, Quantize y Estilo -->
+      <section class="card">
+        <h2>Estilo, Tempo y Quantize</h2>
+        <div class="row">
+          <label for="inputBpm">BPM:</label>
+          <input type="number" id="inputBpm" min="40" max="260" value="120" style="width: 82px;" />
+          <button id="btnApplyBpm">Aplicar</button>
+        </div>
+
+        <div class="row">
+          <label for="selectQuantizeRes">Quantize:</label>
+          <select id="selectQuantizeRes">
+            <option value="1/4">1/4</option>
+            <option value="1/8" selected>1/8</option>
+            <option value="1/12">1/12</option>
+            <option value="1/16">1/16</option>
+          </select>
+          <label><input type="checkbox" id="chkQuantizeEnabled" /> Activo</label>
+        </div>
+
+        <div class="row">
+          <button id="btnSaveStyle">Guardar Estilo</button>
+          <button id="btnExportSty">Exportar .STY</button>
+        </div>
+      </section>
+
+      <!-- Canal GM/XG y Teclas de prueba -->
+      <section class="card">
+        <h2>Canal GM/XG y Teclado Rápido</h2>
+        <div class="row">
+          <label for="selectChannel">Canal:</label>
+          <select id="selectChannel"></select>
+          <label for="selectGmProgram">Voz GM:</label>
+          <select id="selectGmProgram"></select>
+        </div>
+
+        <div class="row" id="quickNotes">
+          <button data-psr-note="60" data-psr-channel="1" data-psr-vel="105">C4</button>
+          <button data-psr-note="62" data-psr-channel="1" data-psr-vel="105">D4</button>
+          <button data-psr-note="64" data-psr-channel="1" data-psr-vel="105">E4</button>
+          <button data-psr-note="65" data-psr-channel="1" data-psr-vel="105">F4</button>
+          <button data-psr-note="67" data-psr-channel="1" data-psr-vel="105">G4</button>
+          <button data-psr-note="69" data-psr-channel="1" data-psr-vel="105">A4</button>
+          <button data-psr-note="71" data-psr-channel="1" data-psr-vel="105">B4</button>
+          <button data-psr-note="72" data-psr-channel="1" data-psr-vel="105">C5</button>
+        </div>
+      </section>
+
+      <!-- Batería y Pads -->
+      <section class="card">
+        <h2>Batería y Pads</h2>
+        <div class="row">
+          <button class="primary" data-psr-drum="36">Kick (36)</button>
+          <button data-psr-drum="38">Snare (38)</button>
+          <button data-psr-drum="42">Hat Closed (42)</button>
+          <button data-psr-drum="46">Hat Open (46)</button>
+          <button data-psr-drum="49">Crash (49)</button>
+        </div>
+
+        <div class="row">
+          <button data-psr-pad="0">Pad 1</button>
+          <button data-psr-pad="1">Pad 2</button>
+          <button data-psr-pad="2">Pad 3</button>
+          <button data-psr-pad="3">Pad 4</button>
+        </div>
+      </section>
+
+      <!-- Mezclador -->
+      <section class="card">
+        <h2>Mezclador y Efectos</h2>
+        <div class="slider-item">
+          <span>Master</span>
+          <input type="range" min="0" max="1.2" step="0.01" value="0.85" data-psr-vol="master" />
+          <span id="valMaster">0.85</span>
+        </div>
+        <div class="slider-item">
+          <span>Drums</span>
+          <input type="range" min="0" max="1.2" step="0.01" value="0.92" data-psr-vol="drums" />
+          <span id="valDrums">0.92</span>
+        </div>
+        <div class="slider-item">
+          <span>Accomp</span>
+          <input type="range" min="0" max="1.2" step="0.01" value="0.78" data-psr-vol="accompaniment" />
+          <span id="valAccomp">0.78</span>
+        </div>
+        <div class="slider-item">
+          <span>Lead</span>
+          <input type="range" min="0" max="1.2" step="0.01" value="0.88" data-psr-vol="lead" />
+          <span id="valLead">0.88</span>
+        </div>
+        <div class="slider-item">
+          <span>Reverb</span>
+          <input type="range" min="0" max="1" step="0.01" value="0.22" data-psr-vol="reverb" />
+          <span id="valReverb">0.22</span>
+        </div>
+        <div class="slider-item">
+          <span>Delay</span>
+          <input type="range" min="0" max="1" step="0.01" value="0.14" data-psr-vol="delay" />
+          <span id="valDelay">0.14</span>
+        </div>
+      </section>
+
+      <!-- Carga de archivos SF2 / WAV / PAD / SONG / STY -->
+      <section class="card">
+        <h2>Cargar SF2, WAV, Pads y Estilos</h2>
+        <label class="file-row">
+          SoundFont (.sf2)
+          <input type="file" accept=".sf2" data-psr-file="sf2" />
+        </label>
+        <label class="file-row">
+          WAV Canal 1
+          <input type="file" accept="audio/*" data-psr-file="channel-wav" data-psr-channel="1" />
+        </label>
+        <label class="file-row">
+          WAV Bombo (Nota 36)
+          <input type="file" accept="audio/*" data-psr-file="drum-wav" data-psr-note="36" />
+        </label>
+        <label class="file-row">
+          Audio Pad 1
+          <input type="file" accept="audio/*" data-psr-file="pad" data-psr-slot="0" />
+        </label>
+        <label class="file-row">
+          Importar Estilo (.sty / .json)
+          <input type="file" accept=".sty,.json,application/json" data-psr-file="style" />
+        </label>
+      </section>
+
+      <!-- Registro de eventos -->
+      <section class="card">
+        <h2>Eventos en Vivo</h2>
+        <div class="log" id="eventLog">Esperando eventos...</div>
+      </section>
+    </div>
+  </div>
+
+  <script src="audio-engine.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (function setupUi() {
+      const selectChannel = document.getElementById("selectChannel");
+      const selectGmProgram = document.getElementById("selectGmProgram");
+      const statusBpm = document.getElementById("statusBpm");
+      const statusStep = document.getElementById("statusStep");
+      const statusMidi = document.getElementById("statusMidi");
+      const btnToggleStyle = document.getElementById("btnToggleStyle");
+      const btnMute = document.getElementById("btnMute");
+      const inputBpm = document.getElementById("inputBpm");
+      const btnApplyBpm = document.getElementById("btnApplyBpm");
+      const selectQuantizeRes = document.getElementById("selectQuantizeRes");
+      const chkQuantizeEnabled = document.getElementById("chkQuantizeEnabled");
+      const btnSaveStyle = document.getElementById("btnSaveStyle");
+      const btnExportSty = document.getElementById("btnExportSty");
+      const btnAllNotesOff = document.getElementById("btnAllNotesOff");
+      const eventLog = document.getElementById("eventLog");
+
+      for (let ch = 1; ch <= 16; ch++) {
+        const opt = document.createElement("option");
+        opt.value = String(ch);
+        opt.textContent = `CH ${ch}`;
+        selectChannel.appendChild(opt);
+      }
+
+      const catalog = app.getGmCatalog();
+      catalog.forEach((item) => {
+        const opt = document.createElement("option");
+        opt.value = String(item.program);
+        opt.textContent = `${String(item.program + 1).padStart(3, "0")} • ${item.name}`;
+        selectGmProgram.appendChild(opt);
+      });
+
+      const logEvent = (msg) => {
+        const line = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        eventLog.textContent =
+          eventLog.textContent === "Esperando eventos..."
+            ? line
+            : `${line}\n${eventLog.textContent}`.slice(0, 2400);
+      };
+
+      const syncQuickNotesChannel = (ch) => {
+        document.querySelectorAll("#quickNotes [data-psr-note]").forEach((btn) => {
+          btn.setAttribute("data-psr-channel", String(ch));
+        });
+      };
+
+      selectChannel.addEventListener("change", () => {
+        const ch = Number(selectChannel.value);
+        syncQuickNotesChannel(ch);
+        const currentProg = app.engine.getChannelProgram(ch, 0);
+        selectGmProgram.value = String(currentProg);
+      });
+
+      selectGmProgram.addEventListener("change", () => {
+        const ch = Number(selectChannel.value);
+        const prog = Number(selectGmProgram.value);
+        app.setChannelProgram(ch, prog);
+      });
+
+      btnToggleStyle.addEventListener("click", () => {
+        app.toggleStyle();
+      });
+
+      btnAllNotesOff.addEventListener("click", () => {
+        app.allNotesOff();
+        logEvent("All Notes Off");
+      });
+
+      btnMute.addEventListener("click", () => {
+        app.toggleMute();
+      });
+
+      btnApplyBpm.addEventListener("click", () => {
+        app.setTempo(Number(inputBpm.value));
+      });
+
+      const pushQuantize = () => {
+        app.setQuantize({
+          enabled: chkQuantizeEnabled.checked,
+          resolution: selectQuantizeRes.value
+        });
+      };
+      selectQuantizeRes.addEventListener("change", pushQuantize);
+      chkQuantizeEnabled.addEventListener("change", pushQuantize);
+
+      btnSaveStyle.addEventListener("click", async () => {
+        const rec = await app.saveCurrentStyle({ name: "Estilo Web", tempo: app.bpm });
+        logEvent(`Estilo guardado: ${rec.name}`);
+      });
+
+      btnExportSty.addEventListener("click", async () => {
+        const res = await app.downloadStyleExport({ name: "Estilo Web", tempo: app.bpm }, "sty");
+        logEvent(`Exportado: ${res.fileName}`);
+      });
+
+      document.querySelectorAll("[data-psr-vol]").forEach((slider) => {
+        const bus = slider.getAttribute("data-psr-vol");
+        const mapId = {
+          master: "valMaster",
+          drums: "valDrums",
+          accompaniment: "valAccomp",
+          lead: "valLead",
+          reverb: "valReverb",
+          delay: "valDelay"
+        };
+        slider.addEventListener("input", () => {
+          const target = document.getElementById(mapId[bus]);
+          if (target) target.textContent = Number(slider.value).toFixed(2);
+        });
+      });
+
+      const renderState = ({ eventName, state }) => {
+        statusBpm.textContent = `BPM: ${state.bpm}`;
+        statusStep.textContent = `Step: ${state.currentStep}`;
+        statusMidi.textContent = `MIDI: ${(state.midiInputs || []).length} disp.`;
+        btnToggleStyle.textContent = state.isPlayingStyle ? "Stop Estilo" : "Play Estilo";
+        btnMute.textContent = state.isMuted ? "Unmute" : "Mute";
+        inputBpm.value = state.bpm;
+
+        if (state.quantize) {
+          chkQuantizeEnabled.checked = Boolean(state.quantize.enabled);
+          if (state.quantize.resolution) {
+            selectQuantizeRes.value = state.quantize.resolution;
+          }
+        }
+
+        if (eventName !== "stepTick") {
+          logEvent(eventName);
+        }
+      };
+
+      app.subscribe(renderState);
+      renderState({ eventName: "init", state: app.getSnapshot() });
+    })();
+  </script>
+</body>
+</html>
