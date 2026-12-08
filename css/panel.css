@@ -1,0 +1,63 @@
+/* ==========================================================================
+   EXTENSIONES PARA BOTONES / CHIPS DE "PEGAR" (PASTE)
+   ========================================================================== */
+
+.tft-paste-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.paste-chip,
+.paste-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #10243c;
+  border: 1px solid #f59e0b;
+  color: #fde68a;
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-size: 0.58rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  user-select: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.paste-chip:hover,
+.paste-btn:hover {
+  background: #193659;
+  border-color: #fbbf24;
+  color: #ffffff;
+}
+
+.paste-chip:active,
+.paste-btn:active {
+  transform: scale(0.97);
+}
+
+.paste-chip.is-pasted,
+.paste-btn.is-pasted {
+  background: #0f2d24;
+  border-color: #10b981;
+  color: #a7f3d0;
+}
+
+.paste-chip.is-error,
+.paste-btn.is-error {
+  background: #33131b;
+  border-color: #ef4444;
+  color: #fecaca;
+}
+
+@media (max-width: 640px) {
+  .paste-chip,
+  .paste-btn {
+    padding: 3px 5px;
+    font-size: 0.54rem;
+  }
+}
