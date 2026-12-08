@@ -1,0 +1,149 @@
+:root {
+  --bg-shell: #060d18;
+  --bg-panel: #0b1626;
+  --bg-tft: #06101c;
+  --border-main: #223f61;
+  --border-accent: #2b5482;
+  --text-main: #f8fafc;
+  --text-muted: #93c5fd;
+  --accent-blue: #38bdf8;
+  --accent-amber: #fbbf24;
+  --accent-red: #ef4444;
+  --accent-green: #10b981;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-shell);
+  color: var(--text-main);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* Scrollbars discretas dentro de la pantalla TFT */
+.tft-scroll-col::-webkit-scrollbar,
+.tft-folder-col::-webkit-scrollbar,
+.tft-sound-list::-webkit-scrollbar,
+.tft-lib-list::-webkit-scrollbar,
+.seq-grid-scroll::-webkit-scrollbar,
+.mixer-grid::-webkit-scrollbar,
+.paste-box::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.tft-scroll-col::-webkit-scrollbar-track,
+.tft-folder-col::-webkit-scrollbar-track,
+.tft-sound-list::-webkit-scrollbar-track,
+.tft-lib-list::-webkit-scrollbar-track,
+.seq-grid-scroll::-webkit-scrollbar-track,
+.mixer-grid::-webkit-scrollbar-track,
+.paste-box::-webkit-scrollbar-track {
+  background: #07111e;
+}
+
+.tft-scroll-col::-webkit-scrollbar-thumb,
+.tft-folder-col::-webkit-scrollbar-thumb,
+.tft-sound-list::-webkit-scrollbar-thumb,
+.tft-lib-list::-webkit-scrollbar-thumb,
+.seq-grid-scroll::-webkit-scrollbar-thumb,
+.mixer-grid::-webkit-scrollbar-thumb,
+.paste-box::-webkit-scrollbar-thumb {
+  background: #274b75;
+  border-radius: 4px;
+}
+
+/* Evita que controles nativos rompan el ancho en móvil */
+img,
+svg,
+canvas,
+select,
+textarea,
+input[type="text"],
+input[type="number"] {
+  max-width: 100%;
+}
+
+/* Controles y campos con opción de pegar */
+.paste-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  width: 100%;
+}
+
+.paste-box {
+  width: 100%;
+  min-height: 54px;
+  max-height: 120px;
+  resize: vertical;
+  background: #08121f;
+  color: var(--text-main);
+  border: 1px solid var(--border-accent);
+  border-radius: 5px;
+  padding: 5px 7px;
+  font-size: 0.65rem;
+}
+
+.paste-box:focus {
+  outline: none;
+  border-color: var(--accent-blue);
+}
+
+.paste-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #10243c;
+  border: 1px solid var(--accent-amber);
+  color: #fde68a;
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-size: 0.58rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.paste-action-btn:hover {
+  background: #183557;
+  border-color: var(--accent-blue);
+  color: #ffffff;
+}
+
+.paste-action-btn.is-ok {
+  border-color: var(--accent-green);
+  color: #a7f3d0;
+}
+
+.paste-action-btn.is-err {
+  border-color: var(--accent-red);
+  color: #fecaca;
+}
+
+/* Estados visuales auxiliares */
+.is-hidden {
+  display: none !important;
+}
+
+.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
