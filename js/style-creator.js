@@ -519,7 +519,7 @@ function playTunedSynthTone(ch, midiNote, velocity = 100, durationSec = 0.28) {
   const cleanNote = normalizeCreatorNote(chNum, midiNote);
   const chEdit = getStyleEdit(chNum);
 
-  const pitchedNote = getResolvedPitchedNote(chNum, cleanNote) + (chNum === 11 ? -5 : 0);
+  const pitchedNote = getResolvedPitchedNote(chNum, cleanNote) + (chNum === 11 ? -12 : 0);
 
   const now = ctx.currentTime;
   const dur = Math.max(0.08, Number(durationSec) || 0.28);
