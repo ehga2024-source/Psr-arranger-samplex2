@@ -500,41 +500,59 @@
     return Math.max(0, Math.min(127, cleanNote + octShift * 12));
   }
 
-  function playTunedSynthTone(ch, midiNote, velocity = 100, durationSec = 0.28) {
-    const ctx = getAudioCtx();
-    if (!ctx) return false;
-    const chNum = Number(ch);
-    const cleanNote = normalizeCreatorNote(chNum, midiNote);
-    const chEdit = getStyleEdit(chNum);
-    const pitchedNote = getResolvedPitchedNote(chNum, cleanNote) + (chNum === 11 ? 2 : 0);
+  function getResolvedPitchedNote(chNum, cleanNote) {
+  const chEdit = getStyleEdit(chNum);
+  const octShift = Number(chEdit.octaveShift) || 0;
+  const chordOffset = chNum === 11 ? getChordSemitoneOffset() : 0;
 
-    const now = ctx.currentTime;
-    const dur = Math.max(0.08, Number(durationSec) || 0.28);
-    const velScale = Math.max(0.05, Math.min(1.5, (Number(velocity) || 100) / 127));
-    const vol = Math.max(0.02, Math.min(1.2, velScale * (Number(chEdit.volume ?? 0.9)) * (chNum === 11 ? 0.34 : 0.32)));
+  if (chNum === 11) {
+    // Mantiene la altura real de C0, G0, C1, G1, etc. + tonalidad del acorde + octava del canal
+    return Math.max(0, Math.min(127, Number(cleanNote) + chordOffset + octShift * 12));
+  }
+  return Math.max(0, Math.min(127, Number(cleanNote) + octShift * 12));
+}
 
-    const osc = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
+function playTunedSynthTone(ch, midiNote, velocity = 100, durationSec = 0.28) {
+  const ctx = getAudioCtx();
+  if (!ctx) return false;
+  const chNum = Number(ch);
+  const cleanNote = normalizeCreatorNote(chNum, midiNote);
+  const chEdit = getStyleEdit(chNum);
 
-    osc.type = chNum === 11 ? "triangle" : "sawtooth";
-    osc.frequency.setValueAtTime(midiToExactFreq(pitchedNote, 0), now);
+  // Ajuste de registro base para CH11 (+2 semitonos para que suene grave pero claro en el móvil)
+  const pitchedNote = getResolvedPitchedNote(chNum, cleanNote) + (chNum === 11 ? 2 : 0);
 
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(chNum === 11 ? Math.min(780, Number(chEdit.cutoffHz || 780)) : Math.max(300, Number(chEdit.cutoffHz || 4500)), now);
-    filter.Q.setValueAtTime(1.0, now);
+  const now = ctx.currentTime;
+  const dur = Math.max(0.08, Number(durationSec) || 0.28);
+  const velScale = Math.max(0.05, Math.min(1.5, (Number(velocity) || 100) / 127));
+  const vol = Math.max(0.02, Math.min(1.2, velScale * (Number(chEdit.volume ?? 0.9)) * (chNum === 11 ? 0.34 : 0.32)));
 
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(vol, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  const osc = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
 
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
+  osc.type = chNum === 11 ? "triangle" : "sawtooth";
+  osc.frequency.setValueAtTime(midiToExactFreq(pitchedNote, 0), now);
 
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
-    return true;
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(
+    chNum === 11 ? Math.min(580, Number(chEdit.cutoffHz || 580)) : Math.max(300, Number(chEdit.cutoffHz || 4500)),
+    now
+  );
+  filter.Q.setValueAtTime(1.0, now);
+
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start(now);
+  osc.stop(now + dur + 0.02);
+  return true;
+
   }
 
   function playMelodicFallback(ch, noteNum, velocity) {
