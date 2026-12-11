@@ -500,13 +500,13 @@
     return Math.max(0, Math.min(127, cleanNote + octShift * 12));
   }
 
-  function getResolvedPitchedNote(chNum, cleanNote) {
+function getResolvedPitchedNote(chNum, cleanNote) {
   const chEdit = getStyleEdit(chNum);
   const octShift = Number(chEdit.octaveShift) || 0;
   const chordOffset = chNum === 11 ? getChordSemitoneOffset() : 0;
 
   if (chNum === 11) {
-    // Mantiene la altura real de C0, G0, C1, G1, etc. + tonalidad del acorde + octava del canal
+    // Mantiene la altura real de cada nota + acorde + desplazamiento de octava del canal
     return Math.max(0, Math.min(127, Number(cleanNote) + chordOffset + octShift * 12));
   }
   return Math.max(0, Math.min(127, Number(cleanNote) + octShift * 12));
@@ -519,8 +519,8 @@ function playTunedSynthTone(ch, midiNote, velocity = 100, durationSec = 0.28) {
   const cleanNote = normalizeCreatorNote(chNum, midiNote);
   const chEdit = getStyleEdit(chNum);
 
-  // Ajuste de registro base para CH11 (+2 semitonos para que suene grave pero claro en el móvil)
-  const pitchedNote = getResolvedPitchedNote(chNum, cleanNote) + (chNum === 11 ? 2 : 0);
+  // En vez de sumar +5 o +2, usa +0 (o -12 si quieres una octava más grave)
+  const pitchedNote = getResolvedPitchedNote(chNum, cleanNote) + (chNum === 11 ? 0 : 0);
 
   const now = ctx.currentTime;
   const dur = Math.max(0.08, Number(durationSec) || 0.28);
@@ -536,7 +536,7 @@ function playTunedSynthTone(ch, midiNote, velocity = 100, durationSec = 0.28) {
 
   filter.type = "lowpass";
   filter.frequency.setValueAtTime(
-    chNum === 11 ? Math.min(580, Number(chEdit.cutoffHz || 580)) : Math.max(300, Number(chEdit.cutoffHz || 4500)),
+    chNum === 11 ? Math.min(450, Number(chEdit.cutoffHz || 450)) : Math.max(300, Number(chEdit.cutoffHz || 4500)),
     now
   );
   filter.Q.setValueAtTime(1.0, now);
