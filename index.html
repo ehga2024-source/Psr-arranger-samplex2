@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PSR-SX Arranger Workstation</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/style-creator.css" />
+</head>
+<body>
+  <div class="workstation-shell">
+    <!-- BARRA SUPERIOR: TRANSPORTE, TEMPO, TRANSPOSE, VOLUMEN Y MIDI -->
+    <header class="top-bar">
+      <div class="transport-group">
+        <button type="button" id="btnStartStop" class="hw-btn led-blue">▶ / ■ START-STOP</button>
+        <button type="button" id="btnTapTempo" class="hw-btn small">TAP TEMPO</button>
+        <label for="inputTempo" class="hw-label">TEMPO</label>
+        <button type="button" id="btnTempoDown" class="hw-btn small">−</button>
+        <input type="number" id="inputTempo" class="tempo-input" min="40" max="280" value="100" />
+        <button type="button" id="btnTempoUp" class="hw-btn small">+</button>
+      </div>
+
+      <div class="transpose-group">
+        <span class="hw-label">TRANSPOSE</span>
+        <button type="button" id="btnTransDown" class="hw-btn small">−</button>
+        <span id="transposeVal" class="lcd-readout">0</span>
+        <button type="button" id="btnTransUp" class="hw-btn small">+</button>
+      </div>
+
+      <div class="status-group">
+        <label for="masterVolume" class="hw-label">MASTER</label>
+        <input type="range" id="masterVolume" min="0" max="1.2" step="0.02" value="0.85" />
+        <span id="midiStatus" class="midi-badge">MIDI: Init</span>
+      </div>
+    </header>
+
+    <!-- ZONA CENTRAL: PANTALLA TFT + PANEL DERECHO (PARTES, OTS Y ACORDES) -->
+    <main class="center-panel">
+      <section class="tft-screen crystal-yellow-screen" aria-label="Pantalla principal">
+        <div class="lcd-header">
+          <div>
+            <div id="lcdStyleName" class="lcd-title">Estilo Base C</div>
+            <div id="lcdSectionBadge" class="lcd-sub">MAIN A (2B)</div>
+          </div>
+          <div id="chordDisplay" class="chord-readout">C</div>
+        </div>
+
+        <div class="beat-leds" aria-hidden="true">
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+        </div>
+
+        <nav class="tft-tabs" role="tablist" aria-label="Secciones de pantalla">
+          <button type="button" class="tft-tab active" data-tab="main">MAIN</button>
+          <button type="button" class="tft-tab" data-tab="mixer">MIXER</button>
+          <button type="button" class="tft-tab" data-tab="sounds">SOUNDS</button>
+          <button type="button" class="tft-tab" data-tab="files">FILES</button>
+          <button type="button" class="tft-tab" data-tab="creator">CREATOR</button>
+          <button type="button" class="tft-tab" data-tab="latency">LATENCY</button>
+        </nav>
+
+        <div id="tabContent" class="tft-body"></div>
+      </section>
+
+      <aside class="right-panel" aria-label="Partes, OTS y acordes">
+        <div class="part-toggles">
+          <button type="button" id="btnPartR1" class="hw-btn small led-blue active">R1</button>
+          <button type="button" id="btnPartR2" class="hw-btn small led-blue">R2</button>
+          <button type="button" id="btnPartLeft" class="hw-btn small led-blue active">LEFT</button>
+          <button type="button" id="btnLeftHold" class="hw-btn small led-amber">HOLD</button>
+          <button type="button" id="btnHarmony" class="hw-btn small led-amber">HARMONY</button>
+        </div>
+
+        <div class="ots-box">
+          <div class="ots-header">
+            <button type="button" id="btnOtsBankPrev" class="hw-btn small">◀</button>
+            <span id="otsBankScreen" class="ots-screen">B01 • Pop / Ballad • OTS 1</span>
+            <button type="button" id="btnOtsBankNext" class="hw-btn small">▶</button>
+          </div>
+          <div class="ots-grid">
+            <button type="button" class="hw-btn ots-big-btn active" data-ots="0">OTS 1</button>
+            <button type="button" class="hw-btn ots-big-btn" data-ots="1">OTS 2</button>
+            <button type="button" class="hw-btn ots-big-btn" data-ots="2">OTS 3</button>
+            <button type="button" class="hw-btn ots-big-btn" data-ots="3">OTS 4</button>
+          </div>
+        </div>
+
+        <div class="chord-grid" aria-label="Acordes rápidos">
+          <button type="button" class="hw-btn small chord-btn" data-chord="C">C</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="Cm">Cm</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="C7">C7</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="Cmaj7">Cmaj7</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="D">D</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="Dm">Dm</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="E">E</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="Em">Em</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="F">F</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="Fm">Fm</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="G">G</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="G7">G7</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="G/B">G/B</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="A">A</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="Am">Am</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="Am7">Am7</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="B">B</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="Bm">Bm</button>
+          <button type="button" class="hw-btn small chord-btn" data-chord="C/E">C/E</button>
+        </div>
+      </aside>
+    </main>
+
+    <!-- DECK DE ACOMPAÑAMIENTO Y SECCIONES DE ESTILO -->
+    <section class="arranger-deck" aria-label="Control de estilo y secciones">
+      <div class="mode-toggles">
+        <button type="button" id="btnAcmp" class="hw-btn small led-blue active">ACMP</button>
+        <button type="button" id="btnAutoFill" class="hw-btn small led-amber active">AUTO FILL</button>
+        <button type="button" id="btnSyncStart" class="hw-btn small led-blue active">SYNC START</button>
+        <button type="button" id="btnSyncStop" class="hw-btn small led-amber">SYNC STOP</button>
+      </div>
+
+      <div class="section-grid">
+        <button type="button" class="hw-btn small style-sec" data-section="INTRO A">INTRO A</button>
+        <button type="button" class="hw-btn small led-blue style-sec active" data-section="MAIN A">MAIN A</button>
+        <button type="button" class="hw-btn small led-blue style-sec" data-section="MAIN B">MAIN B</button>
+        <button type="button" class="hw-btn small led-amber style-sec" data-section="FILL A">FILL A</button>
+        <button type="button" class="hw-btn small led-amber style-sec" data-section="BREAK">BREAK</button>
+        <button type="button" class="hw-btn small led-red style-sec" data-section="ENDING A">ENDING A</button>
+      </div>
+
+      <button type="button" id="btnPadStop" class="hw-btn small led-red">■ STOP ALL</button>
+    </section>
+
+    <!-- ZONA INFERIOR: JOYSTICK BEND/MOD + TECLADO DE 61 TECLAS -->
+    <section class="bottom-panel" aria-label="Controlador y teclado">
+      <div id="joystickPad" class="joystick-pad" title="Pitch Bend (X) / Modulation & Filter (Y)">
+        <div id="joystickStick" class="joystick-stick"></div>
+      </div>
+      <div id="keyboard" class="keyboard-61" role="group" aria-label="Teclado de 61 teclas"></div>
+    </section>
+  </div>
+
+  <!-- Overlay autónomo de pantalla completa para Style Creator -->
+  <div id="styleCreatorOverlay" class="sc-fullscreen-overlay" hidden></div>
+
+  <!-- Motores de audio, estilos y samples -->
+  <script src="js/audio-engine.js"></script>
+  <script src="js/sty-engine.js"></script>
+  <script src="js/sample-support.js"></script>
+
+  <!-- Módulos de interfaz -->
+  <script src="js/style-creator.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
