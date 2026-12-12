@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PSR Workstation • Style Creator</title>
+  <link rel="stylesheet" href="css/style-creator.css" />
+  <style>
+    :root {
+      --bg-panel: #151a22;
+      --bg-card: #1e2532;
+      --bg-lcd: #0c1420;
+      --border: #2f3b52;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #2563eb;
+      --active-green: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0b0e14;
+      color: var(--text-main);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px;
+    }
+
+    .hw-btn {
+      background: #273244;
+      color: var(--text-main);
+      border: 1px solid #3c4b66;
+      border-radius: 7px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .hw-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .hw-btn.small {
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+
+    .hw-btn.active {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+
+    .hw-btn.led-blue.active {
+      background: #0284c7;
+      border-color: #7dd3fc;
+    }
+
+    .hw-btn.led-red.active {
+      background: #b91c1c;
+      border-color: #fca5a5;
+    }
+
+    .top-bar {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .top-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tempo-box, .trans-box, .vol-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    .tempo-box input {
+      width: 54px;
+      background: var(--bg-lcd);
+      color: var(--accent);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 6px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .midi-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+    }
+
+    .workstation-main {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 10px;
+    }
+
+    .tft-panel, .right-panel, .arranger-deck {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .lcd-screen {
+      background: var(--bg-lcd);
+      border: 1px solid #1e3a5f;
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .lcd-style-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .lcd-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: #172554;
+      color: #93c5fd;
+      border: 1px solid #2563eb;
+    }
+
+    .chord-lcd {
+      font-size: 18px;
+      font-weight: 900;
+      color: #4ade80;
+      min-width: 56px;
+      text-align: right;
+    }
+
+    .beat-leds {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .beat-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #1e293b;
+      border: 1px solid #475569;
+    }
+
+    .beat-dot.active {
+      background: var(--active-green);
+      box-shadow: 0 0 8px var(--active-green);
+    }
+
+    .tft-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tft-tab {
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tft-tab.active {
+      background: #0f2942;
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .tab-content {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      min-height: 92px;
+    }
+
+    .tft-main-summary {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tft-main-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 13px;
+    }
+
+    .tft-main-actions, .tft-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .tft-mixer-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 8px;
+    }
+
+    .tft-mixer-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .tft-card-title {
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .tft-mini-label, .tft-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .tft-sounds-box {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+    }
+
+    .tft-sounds-box select {
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px;
+      font-size: 12px;
+    }
+
+    .tft-latency-box {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .parts-row, .ots-slots, .chord-grid, .style-sec-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ots-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .ots-big-btn, .chord-btn, .style-sec {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .ots-big-btn.active, .chord-btn.active, .style-sec.active {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+
+    .deck-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .bottom-controls {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .joystick-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .joystick-pad {
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: var(--bg-lcd);
+      border: 1px solid var(--border);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    .joystick-stick {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #e0f2fe;
+      transition: transform 0.04s linear;
+    }
+
+    .keyboard-scroll {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      overflow-x: auto;
+    }
+
+    .keyboard-61 {
+      display: flex;
+      align-items: flex-start;
+      height: 132px;
+      min-width: 920px;
+      position: relative;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .key-white {
+      flex: 1 0 26px;
+      height: 100%;
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 0 0 6px 6px;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .key-black {
+      flex: 0 0 18px;
+      width: 18px;
+      height: 62%;
+      margin-left: -9px;
+      margin-right: -9px;
+      z-index: 2;
+      background: #1e293b;
+      border: 1px solid #0f172a;
+      border-radius: 0 0 5px 5px;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .key-white.is-pressed {
+      background: #bae6fd;
+    }
+
+    .key-black.is-pressed {
+      background: #38bdf8;
+    }
+
+    .key-white.is-split, .key-black.is-split {
+      box-shadow: inset 0 -4px 0 #f59e0b;
+    }
+
+    @media (max-width: 900px) {
+      .workstation-main, .bottom-controls {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="top-group">
+      <button type="button" id="btnStartStop" class="hw-btn">▶ / ■ START-STOP</button>
+      <button type="button" id="btnTapTempo" class="hw-btn small">TAP TEMPO</button>
+      <div class="tempo-box">
+        <span>BPM</span>
+        <button type="button" id="btnTempoDown" class="hw-btn small">−</button>
+        <input type="number" id="inputTempo" min="40" max="280" value="100" />
+        <button type="button" id="btnTempoUp" class="hw-btn small">+</button>
+      </div>
+      <div class="trans-box">
+        <span>TRANS</span>
+        <button type="button" id="btnTransDown" class="hw-btn small">−</button>
+        <strong id="transposeVal">0</strong>
+        <button type="button" id="btnTransUp" class="hw-btn small">+</button>
+      </div>
+    </div>
+
+    <div class="top-group">
+      <div class="vol-box">
+        <span>VOL</span>
+        <input type="range" id="masterVolume" min="0" max="1" step="0.02" value="0.85" />
+      </div>
+      <span id="midiStatus" class="midi-badge">MIDI: ...</span>
+    </div>
+  </header>
+
+  <section class="workstation-main">
+    <div class="tft-panel">
+      <div class="lcd-screen">
+        <div>
+          <div id="lcdStyleName" class="lcd-style-name">Estilo Base C</div>
+          <span id="lcdSectionBadge" class="lcd-badge">MAIN A (2B)</span>
+        </div>
+        <div class="beat-leds" aria-hidden="true">
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+        </div>
+        <div id="chordDisplay" class="chord-lcd">C</div>
+      </div>
+
+      <div class="tft-tabs">
+        <button type="button" class="tft-tab active" data-tab="main">MAIN</button>
+        <button type="button" class="tft-tab" data-tab="mixer">MIXER</button>
+        <button type="button" class="tft-tab" data-tab="sounds">SOUNDS</button>
+        <button type="button" class="tft-tab" data-tab="files">FILES</button>
+        <button type="button" class="tft-tab" data-tab="latency">LATENCY</button>
+        <button type="button" class="tft-tab" data-tab="creator">STYLE CREATOR</button>
+      </div>
+
+      <div id="tabContent" class="tab-content"></div>
+    </div>
+
+    <aside class="right-panel">
+      <div class="parts-row">
+        <button type="button" id="btnPartR1" class="hw-btn small active">R1</button>
+        <button type="button" id="btnPartR2" class="hw-btn small">R2</button>
+        <button type="button" id="btnPartLeft" class="hw-btn small active">LEFT</button>
+        <button type="button" id="btnLeftHold" class="hw-btn small">HOLD</button>
+        <button type="button" id="btnHarmony" class="hw-btn small">HARMONY</button>
+      </div>
+
+      <div class="ots-header">
+        <button type="button" id="btnOtsBankPrev" class="hw-btn small">◀</button>
+        <span id="otsBankScreen">B01 • Pop / Ballad • OTS 1</span>
+        <button type="button" id="btnOtsBankNext" class="hw-btn small">▶</button>
+      </div>
+
+      <div class="ots-slots">
+        <button type="button" class="ots-big-btn active" data-ots="0">OTS 1</button>
+        <button type="button" class="ots-big-btn" data-ots="1">OTS 2</button>
+        <button type="button" class="ots-big-btn" data-ots="2">OTS 3</button>
+        <button type="button" class="ots-big-btn" data-ots="3">OTS 4</button>
+      </div>
+
+      <div class="chord-grid">
+        <button type="button" class="chord-btn active" data-chord="C">C</button>
+        <button type="button" class="chord-btn" data-chord="D">D</button>
+        <button type="button" class="chord-btn" data-chord="E">E</button>
+        <button type="button" class="chord-btn" data-chord="F">F</button>
+        <button type="button" class="chord-btn" data-chord="G">G</button>
+        <button type="button" class="chord-btn" data-chord="A">A</button>
+        <button type="button" class="chord-btn" data-chord="B">B</button>
+      </div>
+    </aside>
+  </section>
+
+  <section class="arranger-deck">
+    <div class="deck-top">
+      <div class="top-group">
+        <button type="button" id="btnAcmp" class="hw-btn small active">ACMP</button>
+        <button type="button" id="btnAutoFill" class="hw-btn small active">AUTO FILL</button>
+        <button type="button" id="btnSyncStart" class="hw-btn small active">SYNC START</button>
+        <button type="button" id="btnSyncStop" class="hw-btn small">SYNC STOP</button>
+      </div>
+      <button type="button" id="btnPadStop" class="hw-btn small led-red">■ STOP ALL</button>
+    </div>
+
+    <div class="style-sec-grid">
+      <button type="button" class="style-sec" data-section="INTRO A">INTRO A</button>
+      <button type="button" class="style-sec active" data-section="MAIN A">MAIN A</button>
+      <button type="button" class="style-sec" data-section="MAIN B">MAIN B</button>
+      <button type="button" class="style-sec" data-section="FILL A">FILL A</button>
+      <button type="button" class="style-sec" data-section="BREAK">BREAK</button>
+      <button type="button" class="style-sec" data-section="ENDING A">ENDING A</button>
+    </div>
+  </section>
+
+  <section class="bottom-controls">
+    <div class="joystick-box">
+      <div id="joystickPad" class="joystick-pad">
+        <div id="joystickStick" class="joystick-stick"></div>
+      </div>
+      <span>PITCH / MOD</span>
+    </div>
+
+    <div class="keyboard-scroll">
+      <div id="keyboard" class="keyboard-61" aria-label="Teclado de 61 notas"></div>
+    </div>
+  </section>
+
+  <script src="js/audio-engine.js"></script>
+  <script src="js/bass-synth.js"></script>
+  <script src="js/sty-engine.js"></script>
+  <script src="js/style-creator.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
