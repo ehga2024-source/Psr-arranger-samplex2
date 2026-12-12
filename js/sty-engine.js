@@ -1,0 +1,477 @@
+(function () {
+  "use strict";
+
+  const SECTIONS = ["INTRO A", "MAIN A", "MAIN B", "FILL A", "BREAK", "ENDING A"];
+  const CHANNELS = [10, 9, 11, 12, 13, 14, 15, 16];
+
+  const NOTE_TO_SEMI = {
+    C: 0, "C#": 1, Db: 1,
+    D: 2, "D#": 3, Eb: 3,
+    E: 4, Fb: 4,
+    F: 5, "F#": 6, Gb: 6,
+    G: 7, "G#": 8, Ab: 8,
+    A: 9, "A#": 10, Bb: 10,
+    B: 11, Cb: 11
+  };
+
+  function parseChordSymbol(symbol) {
+    const raw = String(symbol || "C").trim();
+    let mainPart = raw;
+    let slashBassNote = null;
+
+    const slashIdx = raw.indexOf("/");
+    if (slashIdx > 0) {
+      mainPart = raw.slice(0, slashIdx).trim();
+      const bassRaw = raw.slice(slashIdx + 1).trim();
+      const mBass = bassRaw.match(/^([A-G][#b]?)/);
+      if (mBass && NOTE_TO_SEMI[mBass[1]] !== undefined) {
+        slashBassNote = NOTE_TO_SEMI[mBass[1]];
+      }
+    }
+
+    const mRoot = mainPart.match(/^([A-G][#b]?)(.*)$/);
+    const rootName = mRoot ? mRoot[1] : "C";
+    const qualityRaw = mRoot ? mRoot[2].toLowerCase() : "";
+    const rootSemi = NOTE_TO_SEMI[rootName] ?? 0;
+
+    let intervals = [0, 4, 7];
+    if (qualityRaw.includes("dim")) {
+      intervals = [0, 3, 6];
+    } else if (qualityRaw.includes("aug")) {
+      intervals = [0, 4, 8];
+    } else if (qualityRaw.includes("sus4")) {
+      intervals = [0, 5, 7];
+    } else if (qualityRaw.includes("sus2")) {
+      intervals = [0, 2, 7];
+    } else if (qualityRaw.startsWith("m") && !qualityRaw.startsWith("maj")) {
+      intervals = qualityRaw.includes("7") ? [0, 3, 7, 10] : [0, 3, 7];
+    } else if (qualityRaw.includes("maj7")) {
+      intervals = [0, 4, 7, 11];
+    } else if (qualityRaw.includes("7")) {
+      intervals = [0, 4, 7, 10];
+    }
+
+    return {
+      symbol: raw,
+      rootSemi,
+      bassSemi: slashBassNote !== null ? slashBassNote : rootSemi,
+      intervals
+    };
+  }
+
+  function createEmptySectionPatterns(bars) {
+    const steps = bars * 16;
+    const obj = {};
+    CHANNELS.forEach((ch) => {
+      obj[ch] = Array.from({ length: steps }, () => []);
+    });
+    return obj;
+  }
+
+  function createPolkaParaguayaPatterns(bars) {
+    const secObj = createEmptySectionPatterns(bars);
+    const totalSteps = bars * 16;
+
+    // Batería base polka ágil en CH10
+    for (let s = 0; s < totalSteps; s++) {
+      const stepInBar = s % 16;
+      if (stepInBar === 0 || stepInBar === 8) {
+        secObj[10][s].push({ note: 36, vel: 108, gateSteps: 1 });
+        secObj[10][s].push({ note: 42, vel: 85, gateSteps: 1 });
+      } else if (stepInBar === 4 || stepInBar === 12) {
+        secObj[10][s].push({ note: 38, vel: 96, gateSteps: 1 });
+        secObj[10][s].push({ note: 42, vel: 82, gateSteps: 1 });
+      } else if (stepInBar === 2 || stepInBar === 6 || stepInBar === 10 || stepInBar === 14) {
+        secObj[10][s].push({ note: 42, vel: 72, gateSteps: 1 });
+      }
+    }
+
+    // Bajo de Polka Paraguaya en CH11:
+    // Patrón base por compás (16 semicorcheas):
+    // Paso 0 (1.1): Fundamental (C2 = 36)
+    // Paso 3 (1.4): Anticipo / quinta o paso de enlace (G2 = 43 / E2 = 40)
+    // Paso 6 (2.3): Quinta (G2 = 43)
+    // Paso 8 (3.1): Fundamental / octava o quinta (C2 = 36 / G2 = 43)
+    // Paso 11 (3.4): Paso/quinta (G2 = 43)
+    // Paso 14 (4.3): Quinta/enlace (G2 = 43)
+    for (let b = 0; b < bars; b++) {
+      const base = b * 16;
+      const isTurnaround = (b === bars - 1) && bars > 1;
+
+      secObj[11][base + 0].push({ note: 36, vel: 112, gateSteps: 2 });
+      secObj[11][base + 3].push({ note: 43, vel: 88, gateSteps: 1.5 });
+      secObj[11][base + 6].push({ note: 43, vel: 102, gateSteps: 2 });
+      secObj[11][base + 8].push({ note: isTurnaround ? 40 : 36, vel: 108, gateSteps: 2 });
+      secObj[11][base + 11].push({ note: 43, vel: 90, gateSteps: 1.5 });
+      secObj[11][base + 14].push({ note: isTurnaround ? 45 : 43, vel: 98, gateSteps: 2 });
+    }
+
+    return secObj;
+  }
+
+  class StyEngine {
+    constructor() {
+      this.styleName = "Polka Paraguaya";
+      this.tempo = 128;
+      this.timeSignature = "2/4";
+      this.currentSection = "MAIN A";
+      this.currentChord = "C";
+      this.activePresetId = "polka_py";
+      this._creatorFullScreen = false;
+      this._clipboardChannel = null;
+
+      this.sectionBars = {
+        "INTRO A": 2,
+        "MAIN A": 2,
+        "MAIN B": 2,
+        "FILL A": 1,
+        "BREAK": 1,
+        "ENDING A": 2
+      };
+
+      this.channelPrograms = {
+        10: 0,
+        9: 0,
+        11: 33,
+        12: 24,
+        13: 21,
+        14: 48,
+        15: 56,
+        16: 21
+      };
+
+      this.channelBanks = {};
+      this.channelEditConfig = {};
+      this.channelRules = {};
+      CHANNELS.forEach((ch) => {
+        this.channelEditConfig[ch] = { volume: 0.95, pan: 0, octaveShift: 0 };
+        this.channelRules[ch] = {
+          ntr: ch === 11 ? "root" : (ch >= 15 ? "melody" : "root"),
+          ntt: ch >= 15 ? "melody" : "chord",
+          followSlashBass: ch === 11,
+          keepOctaveWindow: true
+        };
+      });
+
+      this.patterns = {};
+      SECTIONS.forEach((sec) => {
+        this.patterns[sec] = createPolkaParaguayaPatterns(this.sectionBars[sec] || 2);
+      });
+
+      this.library = [
+        { id: "polka_py", name: "Polka Paraguaya (128 BPM)" },
+        { id: "base_c", name: "Estilo Base C (100 BPM)" }
+      ];
+    }
+
+    setCreatorFullScreen(flag) {
+      this._creatorFullScreen = Boolean(flag);
+    }
+
+    getSectionBars(sec) {
+      return Number(this.sectionBars[sec] || 2);
+    }
+
+    setSectionBars(sec, bars) {
+      const targetSec = sec || this.currentSection || "MAIN A";
+      const clamped = Math.max(1, Math.min(8, Number(bars) || 2));
+      this.sectionBars[targetSec] = clamped;
+      const targetLen = clamped * 16;
+
+      if (!this.patterns[targetSec]) {
+        this.patterns[targetSec] = createEmptySectionPatterns(clamped);
+        return;
+      }
+
+      CHANNELS.forEach((ch) => {
+        const cur = Array.isArray(this.patterns[targetSec][ch]) ? this.patterns[targetSec][ch] : [];
+        if (cur.length < targetLen) {
+          this.patterns[targetSec][ch] = [
+            ...cur,
+            ...Array.from({ length: targetLen - cur.length }, () => [])
+          ];
+        } else if (cur.length > targetLen) {
+          this.patterns[targetSec][ch] = cur.slice(0, targetLen);
+        }
+      });
+    }
+
+    setSection(sec) {
+      if (SECTIONS.includes(sec)) {
+        this.currentSection = sec;
+      }
+    }
+
+    setChord(symbol) {
+      if (symbol) {
+        this.currentChord = String(symbol).trim();
+      }
+    }
+
+    getChannelRule(ch) {
+      return this.channelRules[Number(ch)] || {
+        ntr: "root",
+        ntt: "chord",
+        followSlashBass: Number(ch) === 11,
+        keepOctaveWindow: true
+      };
+    }
+
+    setChannelRule(ch, patch = {}) {
+      const c = Number(ch);
+      this.channelRules[c] = { ...this.getChannelRule(c), ...patch };
+      return this.channelRules[c];
+    }
+
+    getChannelEditConfig(ch) {
+      return this.channelEditConfig[Number(ch)] || { volume: 0.9, pan: 0, octaveShift: 0 };
+    }
+
+    updateChannelEditConfig(ch, patch = {}) {
+      const c = Number(ch);
+      this.channelEditConfig[c] = { ...this.getChannelEditConfig(c), ...patch };
+      return this.channelEditConfig[c];
+    }
+
+    applyPolkaParaguayaBassPattern(sec = null, barsCount = null) {
+      const targetSec = sec || this.currentSection || "MAIN A";
+      const bars = Math.max(1, Math.min(8, Number(barsCount || this.getSectionBars(targetSec) || 2)));
+      this.setSectionBars(targetSec, bars);
+      this.tempo = 128;
+      this.timeSignature = "2/4";
+      this.styleName = "Polka Paraguaya";
+      this.activePresetId = "polka_py";
+
+      if (!this.patterns[targetSec]) {
+        this.patterns[targetSec] = createEmptySectionPatterns(bars);
+      }
+
+      const totalSteps = bars * 16;
+      const bassArr = Array.from({ length: totalSteps }, () => []);
+
+      for (let b = 0; b < bars; b++) {
+        const base = b * 16;
+        const isLastBar = (b === bars - 1) && bars > 1;
+        // Fundamental (C2 = 36), Quinta (G2 = 43) con síncopa / paso ágil de polka
+        bassArr[base + 0].push({ note: 36, vel: 112, gateSteps: 2 });
+        bassArr[base + 3].push({ note: 43, vel: 88, gateSteps: 1.5 });
+        bassArr[base + 6].push({ note: 43, vel: 102, gateSteps: 2 });
+        bassArr[base + 8].push({ note: isLastBar ? 40 : 36, vel: 108, gateSteps: 2 });
+        bassArr[base + 11].push({ note: 43, vel: 90, gateSteps: 1.5 });
+        bassArr[base + 14].push({ note: isLastBar ? 45 : 43, vel: 98, gateSteps: 2 });
+      }
+
+      this.patterns[targetSec][11] = bassArr;
+      this.channelPrograms[11] = 33;
+      this.channelRules[11] = {
+        ntr: "root",
+        ntt: "chord",
+        followSlashBass: true,
+        keepOctaveWindow: true
+      };
+    }
+
+    selectLibraryStyle(presetId) {
+      this.activePresetId = presetId;
+      if (presetId === "polka_py") {
+        SECTIONS.forEach((sec) => {
+          this.patterns[sec] = createPolkaParaguayaPatterns(this.getSectionBars(sec));
+        });
+        this.styleName = "Polka Paraguaya";
+        this.tempo = 128;
+        this.timeSignature = "2/4";
+      } else {
+        SECTIONS.forEach((sec) => {
+          this.patterns[sec] = createEmptySectionPatterns(this.getSectionBars(sec));
+        });
+        this.styleName = "Estilo Base C";
+        this.tempo = 100;
+        this.timeSignature = "4/4";
+      }
+    }
+
+    toggleStepNote(sec, ch, stepIdx, note, meta = {}) {
+      const targetSec = sec || this.currentSection || "MAIN A";
+      const channel = Number(ch);
+      const bars = this.getSectionBars(targetSec);
+      const totalSteps = bars * 16;
+      if (!this.patterns[targetSec]) {
+        this.patterns[targetSec] = createEmptySectionPatterns(bars);
+      }
+      if (!Array.isArray(this.patterns[targetSec][channel])) {
+        this.patterns[targetSec][channel] = Array.from({ length: totalSteps }, () => []);
+      }
+      const arr = this.patterns[targetSec][channel];
+      if (stepIdx < 0 || stepIdx >= arr.length) return;
+
+      const list = Array.isArray(arr[stepIdx]) ? arr[stepIdx] : [];
+      const existingIdx = list.findIndex((item) => {
+        const n = (item && typeof item === "object") ? Number(item.note) : Number(item);
+        return n === Number(note);
+      });
+
+      if (existingIdx >= 0) {
+        list.splice(existingIdx, 1);
+      } else {
+        list.push({
+          note: Number(note),
+          vel: Math.max(1, Math.min(127, Math.round(Number(meta.vel ?? 100)))),
+          gateSteps: Math.max(0.25, Math.min(32, Number(meta.gateSteps ?? 1) || 1))
+        });
+      }
+      arr[stepIdx] = list;
+    }
+
+    updateStepEvent(sec, ch, stepIdx, note, patch = {}) {
+      const targetSec = sec || this.currentSection || "MAIN A";
+      const channel = Number(ch);
+      const arr = this.patterns?.[targetSec]?.[channel];
+      if (!Array.isArray(arr) || !Array.isArray(arr[stepIdx])) return;
+
+      arr[stepIdx] = arr[stepIdx].map((item) => {
+        const cur = (item && typeof item === "object")
+          ? { note: Number(item.note), vel: Number(item.vel ?? 100), gateSteps: Number(item.gateSteps ?? 1) }
+          : { note: Number(item), vel: 100, gateSteps: 1 };
+        if (cur.note !== Number(note)) return item;
+        return {
+          ...cur,
+          vel: patch.vel !== undefined ? Math.max(1, Math.min(127, Math.round(Number(patch.vel) || 100))) : cur.vel,
+          gateSteps: patch.gateSteps !== undefined ? Math.max(0.25, Math.min(32, Number(patch.gateSteps) || 1)) : cur.gateSteps
+        };
+      });
+    }
+
+    duplicateBar1ToAll(sec, ch) {
+      const targetSec = sec || this.currentSection || "MAIN A";
+      const channel = Number(ch);
+      const bars = this.getSectionBars(targetSec);
+      const arr = this.patterns?.[targetSec]?.[channel];
+      if (!Array.isArray(arr) || bars <= 1) return;
+
+      const bar1 = arr.slice(0, 16);
+      for (let b = 1; b < bars; b++) {
+        for (let i = 0; i < 16; i++) {
+          arr[b * 16 + i] = JSON.parse(JSON.stringify(bar1[i] || []));
+        }
+      }
+    }
+
+    copyChannel(sec, ch) {
+      const targetSec = sec || this.currentSection || "MAIN A";
+      const channel = Number(ch);
+      const arr = this.patterns?.[targetSec]?.[channel];
+      if (!Array.isArray(arr)) return;
+      this._clipboardChannel = JSON.parse(JSON.stringify(arr));
+    }
+
+    pasteChannel(sec, ch) {
+      if (!Array.isArray(this._clipboardChannel)) return;
+      const targetSec = sec || this.currentSection || "MAIN A";
+      const channel = Number(ch);
+      const totalSteps = this.getSectionBars(targetSec) * 16;
+      const next = Array.from({ length: totalSteps }, (_, i) =>
+        JSON.parse(JSON.stringify(this._clipboardChannel[i % this._clipboardChannel.length] || []))
+      );
+      if (!this.patterns[targetSec]) {
+        this.patterns[targetSec] = createEmptySectionPatterns(this.getSectionBars(targetSec));
+      }
+      this.patterns[targetSec][channel] = next;
+    }
+
+    clearChannel(sec, ch, barIndex = null) {
+      const targetSec = sec || this.currentSection || "MAIN A";
+      const channel = Number(ch);
+      const arr = this.patterns?.[targetSec]?.[channel];
+      if (!Array.isArray(arr)) return;
+      if (barIndex === null || barIndex === undefined) {
+        for (let i = 0; i < arr.length; i++) arr[i] = [];
+      } else {
+        const start = Number(barIndex) * 16;
+        const end = Math.min(arr.length, start + 16);
+        for (let i = start; i < end; i++) arr[i] = [];
+      }
+    }
+
+    resolvePatternNote(rawNote, ch, chordSymbol, transpose = 0, octaveOffset = 0) {
+      const noteNum = Number(rawNote);
+      const channel = Number(ch);
+      const cfg = this.getChannelEditConfig(channel);
+      const octShift = (Number(cfg.octaveShift) || 0) + (Number(octaveOffset) || 0);
+      const chord = parseChordSymbol(chordSymbol || this.currentChord || "C");
+      const rule = this.getChannelRule(channel);
+
+      if (rule.ntr === "fixed" || rule.ntt === "bypass") {
+        return Math.max(12, Math.min(120, noteNum + (Number(transpose) || 0) + octShift * 12));
+      }
+
+      if (channel === 11) {
+        // Bajo: C2 (36) es fundamental, G2 (43) es quinta, otras notas siguen grados del acorde
+        const baseSemi = ((noteNum % 12) + 12) % 12;
+        let offsetSemi = 0;
+        if (baseSemi === 7 || baseSemi === 5) {
+          offsetSemi = 7; // Quinta
+        } else if (baseSemi === 4 || baseSemi === 3) {
+          offsetSemi = chord.intervals[1] ?? 4; // Tercera del acorde
+        } else if (baseSemi === 9 || baseSemi === 10) {
+          offsetSemi = 9; // Sexta / enlace
+        }
+
+        const rootTarget = (rule.followSlashBass ? chord.bassSemi : chord.rootSemi);
+        const targetSemi = ((rootTarget + offsetSemi) % 12 + 12) % 12;
+        const baseOctave = Math.floor(noteNum / 12);
+        let midi = baseOctave * 12 + targetSemi + (Number(transpose) || 0) + octShift * 12;
+        while (midi < 28) midi += 12;
+        while (midi > 55) midi -= 12;
+        return midi;
+      }
+
+      const rawSemi = ((noteNum % 12) + 12) % 12;
+      const chordDegree = chord.intervals[rawSemi % chord.intervals.length] ?? 0;
+      const targetSemi = ((chord.rootSemi + chordDegree) % 12 + 12) % 12;
+      const baseOctave = Math.floor(noteNum / 12);
+      return Math.max(24, Math.min(108, baseOctave * 12 + targetSemi + (Number(transpose) || 0) + octShift * 12));
+    }
+
+    getChordVoicing(chordSymbol, topNote = 72, octaveOffset = 0) {
+      const chord = parseChordSymbol(chordSymbol || this.currentChord || "C");
+      const baseMidi = Math.max(48, Math.min(84, Number(topNote) || 72)) + (Number(octaveOffset) || 0) * 12;
+      return chord.intervals.map((iv) => baseMidi + iv);
+    }
+
+    detectChordFromNotes(notes = []) {
+      if (!Array.isArray(notes) || notes.length === 0) return null;
+      const sorted = [...notes].sort((a, b) => a - b);
+      const rootSemi = ((sorted[0] % 12) + 12) % 12;
+      const rootName = Object.keys(NOTE_TO_SEMI).find((k) => NOTE_TO_SEMI[k] === rootSemi && k.length === 1) || "C";
+      return { symbol: rootName };
+    }
+
+    syncToAudioEngine(audio) {
+      if (!audio) return;
+      if (typeof audio.setTempo === "function") {
+        audio.setTempo(this.tempo);
+      }
+    }
+
+    async loadStyFile(file) {
+      if (!file) return false;
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (parsed.styleName) this.styleName = parsed.styleName;
+      if (parsed.tempo) this.tempo = Number(parsed.tempo) || this.tempo;
+      if (parsed.timeSignature) this.timeSignature = parsed.timeSignature;
+      if (parsed.currentSection && SECTIONS.includes(parsed.currentSection)) {
+        this.currentSection = parsed.currentSection;
+      }
+      if (parsed.currentChord) this.currentChord = parsed.currentChord;
+      if (parsed.sectionBars) this.sectionBars = { ...this.sectionBars, ...parsed.sectionBars };
+      if (parsed.channelPrograms) this.channelPrograms = { ...this.channelPrograms, ...parsed.channelPrograms };
+      if (parsed.channelBanks) this.channelBanks = { ...this.channelBanks, ...parsed.channelBanks };
+      if (parsed.channelRules) this.channelRules = { ...this.channelRules, ...parsed.channelRules };
+      if (parsed.patterns) this.patterns = JSON.parse(JSON.stringify(parsed.patterns));
+      return true;
+    }
+  }
+
+  window.StyEngine = StyEngine;
+})();
