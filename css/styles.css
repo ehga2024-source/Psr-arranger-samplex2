@@ -1,0 +1,338 @@
+/* =========================================================
+   PSR WORKSTATION - 3D HARDWARE PADS, LCD BPM & LOWER ROW
+   ========================================================= */
+
+:root {
+  --psr-accent: #38bdf8;
+  --psr-led-green: #22c55e;
+  --psr-led-off: #273344;
+}
+
+/* Fila única: START/STOP a la izquierda + [ - | LCD BPM | + ] en la misma línea */
+#customStartBpmBar.transport-bpm-bar {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 6px 0 8px !important;
+  padding: 7px 9px !important;
+  border-radius: 11px !important;
+  background: linear-gradient(180deg, #1b283b 0%, #0d1420 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 5px 12px rgba(0, 0, 0, 0.55) !important;
+}
+
+#customStartBpmBar .btn-start-stop-3d {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 112px !important;
+  height: 38px !important;
+  padding: 0 13px !important;
+  margin: 0 !important;
+  border-radius: 9px !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.4px !important;
+  white-space: nowrap !important;
+  color: #f8fafc !important;
+  background: linear-gradient(180deg, #2b6cb0 0%, #1d4ed8 55%, #172554 100%) !important;
+  border: 1px solid rgba(147, 197, 253, 0.48) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 4px 0 #091124,
+    0 7px 12px rgba(0, 0, 0, 0.55) !important;
+  cursor: pointer !important;
+  transition: transform 0.06s ease, box-shadow 0.06s ease !important;
+}
+
+#customStartBpmBar .btn-start-stop-3d::before {
+  content: "" !important;
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 35%, #cbd5e1 0%, #475569 75%) !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4) !important;
+}
+
+#customStartBpmBar .btn-start-stop-3d.active {
+  background: linear-gradient(180deg, #22c55e 0%, #16a34a 60%, #14532d 100%) !important;
+  border-color: rgba(134, 239, 172, 0.65) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 3px 0 #052e16,
+    0 0 14px rgba(34, 197, 94, 0.45) !important;
+}
+
+#customStartBpmBar .btn-start-stop-3d.active::before {
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #4ade80 65%) !important;
+  box-shadow: 0 0 8px #4ade80 !important;
+}
+
+#customStartBpmBar .btn-start-stop-3d:active {
+  transform: translateY(3px) !important;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.6),
+    0 1px 0 #091124 !important;
+}
+
+#customStartBpmBar .bpm-stepper-group {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  margin: 0 !important;
+}
+
+#customStartBpmBar .bpm-step-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 36px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  color: #f1f5f9 !important;
+  background: linear-gradient(180deg, #2b3a50 0%, #192434 60%, #111827 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.36) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 3px 0 #070b12,
+    0 5px 9px rgba(0, 0, 0, 0.5) !important;
+  cursor: pointer !important;
+}
+
+#customStartBpmBar .bpm-step-btn:active {
+  transform: translateY(2px) !important;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.65),
+    0 1px 0 #070b12 !important;
+}
+
+#customStartBpmBar .bpm-lcd-screen {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 72px !important;
+  height: 36px !important;
+  padding: 2px 9px !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  background: linear-gradient(180deg, #031526 0%, #072844 55%, #04192c 100%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.65) !important;
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.85),
+    inset 0 0 10px rgba(56, 189, 248, 0.22),
+    0 0 12px rgba(56, 189, 248, 0.2) !important;
+  color: #7dd3fc !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  line-height: 1 !important;
+}
+
+#customStartBpmBar .bpm-lcd-label {
+  font-size: 8px !important;
+  font-weight: 800 !important;
+  letter-spacing: 1px !important;
+  color: #38bdf8 !important;
+  margin-bottom: 2px !important;
+  text-shadow: 0 0 6px rgba(56, 189, 248, 0.6) !important;
+}
+
+#customStartBpmBar .bpm-lcd-value {
+  font-size: 13px !important;
+  font-weight: 900 !important;
+  color: #e0f2fe !important;
+  text-shadow: 0 0 8px rgba(125, 211, 252, 0.75) !important;
+}
+
+/* Botones OTS 3D grandes con indicador LED */
+.ots-grid-3d {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin-top: 8px !important;
+}
+
+.ots-grid-3d .ots-big-btn {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 11px !important;
+  width: 100% !important;
+  min-height: 52px !important;
+  padding: 11px 14px !important;
+  border-radius: 12px !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.5px !important;
+  color: #e2e8f0 !important;
+  background: linear-gradient(180deg, #2b3b52 0%, #1c2738 48%, #121a26 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.36) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.25),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.55),
+    0 5px 0 #070b13,
+    0 9px 16px rgba(0, 0, 0, 0.6) !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  transition: transform 0.06s ease, box-shadow 0.08s ease !important;
+}
+
+.ots-grid-3d .ots-big-btn::before {
+  content: "" !important;
+  width: 11px !important;
+  height: 11px !important;
+  flex: 0 0 11px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 35%, #94a3b8 0%, var(--psr-led-off) 75%) !important;
+  border: 1px solid rgba(0, 0, 0, 0.75) !important;
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.25),
+    0 1px 1px rgba(255, 255, 255, 0.12) !important;
+  transition: all 0.1s ease !important;
+}
+
+.ots-grid-3d .ots-big-btn:active {
+  transform: translateY(4px) !important;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.7),
+    0 1px 0 #070b13,
+    0 3px 6px rgba(0, 0, 0, 0.45) !important;
+}
+
+.ots-grid-3d .ots-big-btn.active {
+  color: #ffffff !important;
+  border-color: rgba(147, 197, 253, 0.85) !important;
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 52%, #1e3a8a 100%) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.42),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.45),
+    0 5px 0 #0b1736,
+    0 0 18px rgba(59, 130, 246, 0.5) !important;
+}
+
+.ots-grid-3d .ots-big-btn.active::before {
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #4ade80 45%, #16a34a 95%) !important;
+  border-color: rgba(20, 83, 45, 0.85) !important;
+  box-shadow:
+    0 0 8px #4ade80,
+    0 0 16px rgba(34, 197, 94, 0.85) !important;
+}
+
+/* Fila inferior encima del teclado: Pitch/Mod compacto + C D E / F G A B en orden */
+#lowerPitchAndNotesRow.lower-pitch-notes-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 6px 0 !important;
+  padding: 8px 10px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(180deg, #151f30 0%, #0b111c 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+#lowerPitchAndNotesRow #joystickPad,
+#lowerPitchAndNotesRow .joystick-box {
+  width: 82px !important;
+  height: 82px !important;
+  min-width: 82px !important;
+  flex: 0 0 82px !important;
+  border-radius: 12px !important;
+  background: radial-gradient(circle at 50% 45%, #172336 0%, #090e17 85%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.8),
+    0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+
+#lowerPitchAndNotesRow #joystickStick {
+  width: 24px !important;
+  height: 24px !important;
+  box-shadow:
+    0 3px 6px rgba(0, 0, 0, 0.65),
+    inset 0 1px 1px rgba(255, 255, 255, 0.45) !important;
+}
+
+#lowerPitchAndNotesRow .notes-two-rows-3d {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+
+#lowerPitchAndNotesRow .notes-row-cde,
+#lowerPitchAndNotesRow .notes-row-fgab {
+  display: grid !important;
+  gap: 6px !important;
+  width: 100% !important;
+}
+
+#lowerPitchAndNotesRow .notes-row-cde {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+#lowerPitchAndNotesRow .notes-row-fgab {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+#lowerPitchAndNotesRow .chord-btn,
+#lowerPitchAndNotesRow .note-pad-3d {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: 36px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.4px !important;
+  color: #e2e8f0 !important;
+  background: linear-gradient(180deg, #2a3950 0%, #182232 58%, #101724 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.32) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 3px 0 #070b12,
+    0 5px 8px rgba(0, 0, 0, 0.48) !important;
+  cursor: pointer !important;
+  transition: transform 0.06s ease, box-shadow 0.06s ease !important;
+}
+
+#lowerPitchAndNotesRow .chord-btn:active,
+#lowerPitchAndNotesRow .chord-btn.active {
+  transform: translateY(2px) !important;
+  color: #ffffff !important;
+  border-color: rgba(56, 189, 248, 0.9) !important;
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.55),
+    0 1px 0 #082f49,
+    0 0 12px rgba(56, 189, 248, 0.45) !important;
+}
