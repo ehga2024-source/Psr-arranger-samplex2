@@ -1,0 +1,364 @@
+(function () {
+  "use strict";
+
+  const VOICE_PROGS = [0, 12, 21, 27, 33, 56, 57, 65];
+  const SUSTAINED_PROGS = new Set([21, 56, 57, 65]);
+
+  const DEFAULT_ZONES = {
+    0: [36, 48, 60, 72, 84],
+    12: [48, 60, 72, 84],
+    21: [48, 60, 72, 84],
+    27: [48, 60, 72, 84],
+    33: [28, 36, 43, 55],
+    56: [55, 62, 69, 76],
+    57: [43, 50, 57, 64],
+    65: [53, 60, 67, 74]
+  };
+
+  function midiToFreq(midi) {
+    return 440 * Math.pow(2, (Number(midi) - 69) / 12);
+  }
+
+  function clamp(v, min, max, fallback) {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  }
+
+  function createSoftClipCurve(amount = 1.8, samples = 256) {
+    const curve = new Float32Array(samples);
+    const norm = Math.tanh(amount) || 1;
+    for (let i = 0; i < samples; i++) {
+      const x = (i * 2) / samples - 1;
+      curve[i] = Math.tanh(x * amount) / norm;
+    }
+    return curve;
+  }
+
+  function applyLoopCrossfade(buffer, loopStartSec, loopEndSec, xfadeSec = 0.025) {
+    const sr = buffer.sampleRate;
+    const start = Math.max(0, Math.floor(loopStartSec * sr));
+    const end = Math.min(buffer.length - 2, Math.floor(loopEndSec * sr));
+    const xfade = Math.max(16, Math.min(Math.floor(xfadeSec * sr), Math.floor((end - start) * 0.25)));
+    if (end <= start + xfade * 2) return null;
+
+    for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+      const data = buffer.getChannelData(ch);
+      for (let i = 0; i < xfade; i++) {
+        const t = i / xfade;
+        const tailIdx = end - xfade + i;
+        const headIdx = start + i;
+        data[tailIdx] = data[tailIdx] * (1 - t) + data[headIdx] * t;
+      }
+    }
+    return { loopStart: start / sr, loopEnd: end / sr };
+  }
+
+  class KorgPcmMultiSampler {
+    constructor(opts = {}) {
+      this.basePath = opts.basePath || "/assets/audio/pcm";
+      this.sampleRate = opts.sampleRate || 44100;
+      this.maxVoices = Math.max(1, Number(opts.maxVoices) || 32);
+      this.synth = opts.synth || window.proXgSynth || null;
+
+      this.ctx = opts.ctx || null;
+      this.masterOut = opts.masterOut || null;
+      this.bus = null;
+
+      this.bank = new Map();
+      this.activeVoices = new Set();
+      this._rrCounter = 0;
+      this._buildPromise = null;
+      this.ready = false;
+    }
+
+    attachAudio(ctx, destination = null) {
+      if (!ctx) return;
+      this.ctx = ctx;
+      this.masterOut = destination || ctx.destination;
+      this.bus = null;
+      this._ensureBus();
+    }
+
+    _ensureCtx() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        this.ctx = window.__proXgAudioCtx || (window.__proXgAudioCtx = new AudioCtx());
+      }
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      if (!this.masterOut) this.masterOut = this.synth?.audio?.masterGain || this.ctx.destination;
+      return this._ensureBus();
+    }
+
+    _ensureBus() {
+      const ctx = this.ctx;
+      if (!ctx) return null;
+      if (this.bus && this.bus.ctx === ctx) return this.bus;
+
+      const now = ctx.currentTime;
+      const input = ctx.createGain();
+      input.gain.setValueAtTime(1, now);
+
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.setValueAtTime(28, now);
+
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = createSoftClipCurve(1.45);
+      shaper.oversample = "2x";
+
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-13, now);
+      comp.knee.setValueAtTime(18, now);
+      comp.ratio.setValueAtTime(3.5, now);
+      comp.attack.setValueAtTime(0.005, now);
+      comp.release.setValueAtTime(0.16, now);
+
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.92, now);
+
+      input.connect(hp);
+      hp.connect(shaper);
+      shaper.connect(comp);
+      comp.connect(out);
+      out.connect(this.masterOut || ctx.destination);
+
+      this.bus = { ctx, input, out };
+      return this.bus;
+    }
+
+    _upsertZone(prog, zone) {
+      const existing = this.bank.get(prog) || [];
+      const filtered = existing.filter((item) => !(item.rootMidi === zone.rootMidi && item.layer === zone.layer));
+      filtered.push(zone);
+      filtered.sort((a, b) => a.rootMidi - b.rootMidi);
+      this.bank.set(prog, filtered);
+      this.ready = this.bank.size > 0;
+    }
+
+    async loadManifest(manifestUrl = `${this.basePath}/manifest.json`) {
+      const bus = this._ensureCtx();
+      if (!bus) return false;
+      try {
+        const res = await fetch(manifestUrl, { cache: "no-store" });
+        if (!res.ok) return false;
+        const manifest = await res.json();
+        const entries = Array.isArray(manifest?.zones) ? manifest.zones : [];
+
+        for (const z of entries) {
+          const prog = Number(z.prog);
+          if (!VOICE_PROGS.includes(prog) || !z.url) continue;
+          const url = /^https?:\/\/|^\//.test(z.url) ? z.url : `${this.basePath}/${z.url}`;
+          const audioRes = await fetch(url);
+          if (!audioRes.ok) continue;
+          const buffer = await bus.ctx.decodeAudioData(await audioRes.arrayBuffer());
+
+          this._upsertZone(prog, {
+            rootMidi: Number(z.rootMidi ?? 60),
+            layer: z.layer === "hard" ? "hard" : "soft",
+            buffer,
+            loop:
+              z.loopStart != null && z.loopEnd != null
+                ? { loopStart: Number(z.loopStart), loopEnd: Number(z.loopEnd) }
+                : null,
+            sourceType: "wav-pcm",
+            gain: clamp(z.gain ?? 1, 0.1, 2.5, 1)
+          });
+        }
+        return this.ready;
+      } catch {
+        return false;
+      }
+    }
+
+    async synthesizeProgramZones(prog, { force = false } = {}) {
+      const p = Number(prog);
+      if (!VOICE_PROGS.includes(p)) return [];
+      const bus = this._ensureCtx();
+      const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!bus || !OfflineCtx) return [];
+
+      const roots = DEFAULT_ZONES[p] || [60];
+      const existing = this.bank.get(p) || [];
+      const isSustained = SUSTAINED_PROGS.has(p);
+      const durSec = p === 0 ? 1.5 : p === 33 ? 0.85 : isSustained ? 1.15 : 0.95;
+
+      for (const rootMidi of roots) {
+        for (const layer of ["soft", "hard"]) {
+          const current = existing.find((z) => z.rootMidi === rootMidi && z.layer === layer);
+          if (current && !force) continue;
+
+          const vel = layer === "hard" ? 118 : 66;
+          const offline = new OfflineCtx(2, Math.ceil(this.sampleRate * durSec), this.sampleRate);
+          const synth = this.synth || (typeof window.ProXgArrangerSynth === "function" ? new window.ProXgArrangerSynth({ ctx: offline }) : null);
+          let rendered = null;
+
+          if (synth && typeof synth._ensureBusGraph === "function" && typeof synth._scheduleVoice === "function") {
+            const g = synth._ensureBusGraph(offline, offline.destination);
+            synth._scheduleVoice(offline, g.dryBus, g.roomSend, p, rootMidi, durSec * 0.72, vel, "lead");
+            rendered = await offline.startRendering();
+          } else {
+            const osc = offline.createOscillator();
+            const gain = offline.createGain();
+            osc.frequency.setValueAtTime(midiToFreq(rootMidi), 0);
+            gain.gain.setValueAtTime(0.001, 0);
+            gain.gain.linearRampToValueAtTime(layer === "hard" ? 0.5 : 0.3, 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, durSec);
+            osc.connect(gain);
+            gain.connect(offline.destination);
+            osc.start(0);
+            osc.stop(durSec);
+            rendered = await offline.startRendering();
+          }
+
+          const loop = isSustained ? applyLoopCrossfade(rendered, durSec * 0.35, durSec * 0.72, 0.03) : null;
+          this._upsertZone(p, {
+            rootMidi,
+            layer,
+            buffer: rendered,
+            loop,
+            sourceType: "synth-pcm",
+            gain: 1
+          });
+        }
+      }
+
+      return this.bank.get(p) || [];
+    }
+
+    async buildAll(progs = VOICE_PROGS, opts = {}) {
+      if (this._buildPromise) return this._buildPromise;
+      this._buildPromise = (async () => {
+        for (const p of progs) await this.synthesizeProgramZones(Number(p), opts);
+        this.ready = this.bank.size > 0;
+        return this.bank;
+      })();
+      try {
+        return await this._buildPromise;
+      } finally {
+        this._buildPromise = null;
+      }
+    }
+
+    _selectZones(prog, midiNote, velocity) {
+      const zones = this.bank.get(Number(prog)) || [];
+      if (!zones.length) return { soft: null, hard: null, velNorm: 0.75 };
+
+      let nearestRoot = zones[0].rootMidi;
+      let bestDist = Infinity;
+      for (const z of zones) {
+        const d = Math.abs(z.rootMidi - midiNote);
+        if (d < bestDist) {
+          bestDist = d;
+          nearestRoot = z.rootMidi;
+        }
+      }
+
+      const atRoot = zones.filter((z) => z.rootMidi === nearestRoot);
+      const soft = atRoot.find((z) => z.layer === "soft") || atRoot[0] || null;
+      const hard = atRoot.find((z) => z.layer === "hard") || soft;
+      const velNorm = clamp((Number(velocity) || 96) / 127, 0.05, 1, 0.75);
+      return { soft, hard, velNorm };
+    }
+
+    _trimVoicePool() {
+      if (this.activeVoices.size < this.maxVoices) return;
+      const oldest = this.activeVoices.values().next().value;
+      if (!oldest) return;
+      try {
+        oldest.stop();
+      } catch (_) {}
+      this.activeVoices.delete(oldest);
+    }
+
+    playNote(prog, midiNote, durSec = 0.45, velocity = 100, opts = {}) {
+      const p = typeof window.snapToAllowedXgProgram === "function" ? window.snapToAllowedXgProgram(prog) : Number(prog);
+      const { soft, hard, velNorm } = this._selectZones(p, midiNote, velocity);
+      if (!soft && !hard) return false;
+
+      const bus = this._ensureCtx();
+      if (!bus) return false;
+
+      this._trimVoicePool();
+
+      const now = bus.ctx.currentTime;
+      const note = clamp(midiNote, 21, 108, 60);
+      const dur = clamp(durSec, 0.05, 8, 0.45);
+      const rr = (this._rrCounter++ % 3) - 1;
+      const detuneCents = rr * 1.4 + (Number(opts.detuneCents) || 0);
+
+      const hardMix = clamp((velNorm - 0.35) / 0.65, 0, 1, 0.5);
+      const softMix = 1 - hardMix * 0.65;
+
+      const masterGain = bus.ctx.createGain();
+      const peak = clamp(0.68 * Math.pow(velNorm, 0.8), 0.06, 0.95, 0.55);
+      masterGain.gain.setValueAtTime(0.0001, now);
+      masterGain.gain.linearRampToValueAtTime(peak, now + 0.005);
+      masterGain.gain.setValueAtTime(peak, now + Math.max(0.02, dur * 0.82));
+      masterGain.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.22);
+
+      const filter = bus.ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(clamp(midiToFreq(note) * (2.4 + hardMix * 4.2), 240, 14000, 3600), now);
+
+      const panner = typeof bus.ctx.createStereoPanner === "function" ? bus.ctx.createStereoPanner() : null;
+      if (panner) {
+        panner.pan.setValueAtTime(clamp((Number(opts.pan) || 0) + rr * 0.06, -0.85, 0.85, 0), now);
+        filter.connect(panner);
+        panner.connect(masterGain);
+      } else {
+        filter.connect(masterGain);
+      }
+      masterGain.connect(bus.input);
+
+      const spawnLayer = (zone, mix) => {
+        if (!zone?.buffer || mix <= 0.01) return;
+        const src = bus.ctx.createBufferSource();
+        const g = bus.ctx.createGain();
+        src.buffer = zone.buffer;
+        src.playbackRate.setValueAtTime(Math.pow(2, (note - zone.rootMidi) / 12), now);
+        src.detune.setValueAtTime(detuneCents, now);
+
+        if (opts.sustain && zone.loop) {
+          src.loop = true;
+          src.loopStart = zone.loop.loopStart;
+          src.loopEnd = zone.loop.loopEnd;
+        }
+
+        g.gain.setValueAtTime(mix * (zone.gain || 1), now);
+        src.connect(g);
+        g.connect(filter);
+
+        this.activeVoices.add(src);
+        src.onended = () => this.activeVoices.delete(src);
+
+        src.start(now);
+        src.stop(now + dur + 0.28);
+      };
+
+      spawnLayer(soft, softMix);
+      if (hard !== soft) spawnLayer(hard, hardMix);
+
+      return true;
+    }
+
+    getStats() {
+      const out = {};
+      for (const [prog, zones] of this.bank.entries()) {
+        out[prog] = zones.map((z) => ({
+          rootMidi: z.rootMidi,
+          layer: z.layer,
+          sourceType: z.sourceType,
+          durationSec: z.buffer?.sampleRate ? Number((z.buffer.length / z.buffer.sampleRate).toFixed(3)) : 0,
+          hasLoop: Boolean(z.loop)
+        }));
+      }
+      return out;
+    }
+  }
+
+  window.KorgPcmMultiSampler = KorgPcmMultiSampler;
+  window.korgPcmBank = new KorgPcmMultiSampler({
+    synth: window.proXgSynth || null
+  });
+})();
