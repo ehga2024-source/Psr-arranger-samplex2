@@ -1,0 +1,2606 @@
+/* Ruta: js/app.js */
+(function () {
+  "use strict";
+
+  const SECTIONS = ["INTRO A", "MAIN A", "MAIN B", "FILL A", "BREAK", "ENDING A"];
+  const MIXER_CHANNELS = [10, 9, 11, 12, 13, 14, 15, 16];
+  const CHANNEL_LABELS = {
+    10: "DRUMS",
+    9: "PERC",
+    11: "BASS",
+    12: "CH12",
+    13: "CH13",
+    14: "CH14",
+    15: "CH15",
+    16: "CH16"
+  };
+
+  const OTS_BANKS = [
+    {
+      name: "Bank 1",
+      slots: [
+        { label: "OTS 1", r1Prog: 21, r2Prog: 27, leftProg: 33, harmony: false },
+        { label: "OTS 2", r1Prog: 56, r2Prog: 21, leftProg: 33, harmony: true },
+        { label: "OTS 3", r1Prog: 0, r2Prog: 57, leftProg: 33, harmony: false },
+        { label: "OTS 4", r1Prog: 65, r2Prog: 12, leftProg: 33, harmony: true }
+      ]
+    },
+    {
+      name: "Bank 2",
+      slots: [
+        { label: "OTS 1", r1Prog: 0, r2Prog: 27, leftProg: 33, harmony: false },
+        { label: "OTS 2", r1Prog: 27, r2Prog: 65, leftProg: 33, harmony: true },
+        { label: "OTS 3", r1Prog: 56, r2Prog: 57, leftProg: 33, harmony: true },
+        { label: "OTS 4", r1Prog: 12, r2Prog: 0, leftProg: 33, harmony: true }
+      ]
+    }
+  ];
+
+  const VOICE_CATALOG = [
+    { prog: 0, name: "Acoustic Grand Piano", family: "Voice" },
+    { prog: 12, name: "Marimba", family: "Voice" },
+    { prog: 21, name: "Accordion", family: "Voice" },
+    { prog: 27, name: "Clean Guitar", family: "Voice" },
+    { prog: 33, name: "Finger Bass", family: "Voice" },
+    { prog: 56, name: "Trumpet", family: "Voice" },
+    { prog: 57, name: "Trombone", family: "Voice" },
+    { prog: 65, name: "Alto Sax", family: "Voice" }
+  ];
+
+  const EDITOR_SELECTORS =
+    "#sampleEditorOverlay, #korgSampleEditorModal, #korgSampleEditor, [id*='sampleEditor' i], [class*='sample-editor' i], [class*='korg-editor' i]";
+  const CLOSE_BTN_SELECTOR =
+    "button, [role='button'], .close, .btn-close, .modal-close, .close-btn, .editor-close, [data-close-editor], [data-close]";
+
+  const escHtml = (v) =>
+    String(v ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const clampProg = (p) => Math.max(0, Math.min(127, Math.round(Number(p) || 0)));
+  const clampGain = (v, max = 1.5) => Math.max(0, Math.min(max, Number(v) || 0));
+
+  const cloneJson = (v, fallback = null) => {
+    try {
+      return JSON.parse(JSON.stringify(v));
+    } catch (_) {
+      return fallback;
+    }
+  };
+
+  const formatErrorPath = (raw) => {
+    if (!raw) return "";
+    try {
+      const u = new URL(String(raw), window.location.href);
+      return `${u.pathname || "/"}${u.search || ""}`;
+    } catch (_) {
+      return String(raw);
+    }
+  };
+
+  const extractErrorCode = (err) => {
+    if (!err) return "";
+    if (typeof err === "string") {
+      return err.match(/\b(?:ERR_[A-Z0-9_]+|E[A-Z]{2,}_[A-Z0-9_]+|[45]\d{2})\b/)?.[0] || "";
+    }
+    return err.code || err.status || err.statusCode || err.name || err.error?.code || err.error?.name || "";
+  };
+
+  const showMobileError = (msg, line, route = "", code = "") => {
+    const render = () => {
+      if (!document.body) return;
+      const box =
+        document.getElementById("mobileErrBanner") ||
+        (() => {
+          const d = document.createElement("div");
+          d.id = "mobileErrBanner";
+          d.style.cssText =
+            "position:fixed;top:0;left:0;right:0;z-index:99999;background:#7f1d1d;color:#fecaca;font:12px/1.35 monospace;padding:8px 10px;border-bottom:2px solid #f87171;word-break:break-word;";
+          document.body.appendChild(d);
+          return d;
+        })();
+      box.textContent = `ERROR${code ? ` [${code}]` : ""}: ${msg || "Error desconocido"}${route ? ` | RUTA: ${route}` : ""}${line ? `:${line}` : ""}`;
+    };
+    if (document.body) render();
+    else window.addEventListener("DOMContentLoaded", render, { once: true });
+  };
+
+  window.addEventListener(
+    "error",
+    (ev) => {
+      const el = ev.target instanceof Element ? ev.target : null;
+      if (!el && ev.message === "Script error." && !ev.lineno && !ev.error) return;
+      const src = el ? el.getAttribute("src") || el.getAttribute("href") || "" : "";
+      const msg = ev.message || (el ? `Fallo al cargar <${el.tagName.toLowerCase()}>` : ev.type) || "Error";
+      showMobileError(
+        msg,
+        ev.lineno || "",
+        formatErrorPath(ev.filename || src || window.location.href),
+        extractErrorCode(ev.error) || extractErrorCode(ev.message) || (el ? "ASSET_LOAD_ERR" : "")
+      );
+    },
+    true
+  );
+
+  window.addEventListener("unhandledrejection", (ev) => {
+    const r = ev.reason;
+    const msg = typeof r === "string" ? r : r?.message || r?.msg || r?.reason || "Unhandled Promise Rejection";
+    showMobileError(
+      msg,
+      "PROMISE",
+      formatErrorPath(r?.path || r?.url || window.location.href),
+      extractErrorCode(r) || extractErrorCode(msg) || "PROMISE_ERR"
+    );
+  });
+
+  function normalizeXgProgram(rawProg) {
+    const num = Number(rawProg);
+    if (typeof window.snapToAllowedXgProgram === "function") {
+      return window.snapToAllowedXgProgram(Number.isFinite(num) ? num : 0);
+    }
+    return clampProg(Number.isFinite(num) ? num : 0);
+  }
+
+  function getVoiceName(prog) {
+    const p = clampProg(prog);
+    const found = VOICE_CATALOG.find((v) => v.prog === p);
+    if (found) return found.name;
+    const entry = window.GM_XG_MAP?.[p];
+    if (typeof entry === "string") return entry;
+    return entry?.name || entry?.label || entry?.xgName || `Voice ${p}`;
+  }
+
+  function unpackStepEvent(raw) {
+    if (raw && typeof raw === "object") {
+      return {
+        note: Number(raw.note ?? 60),
+        vel: Math.max(1, Math.min(127, Math.round(Number(raw.vel ?? raw.velocity ?? 92)))),
+        gateSteps: Math.max(0.25, Math.min(32, Number(raw.gateSteps ?? raw.gate ?? 1) || 1))
+      };
+    }
+    return { note: Number(raw), vel: 92, gateSteps: 1 };
+  }
+
+  function downloadJsonFile(payload, fileName) {
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement("a"), { href: url, download: fileName });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function arrayBufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    const chunkSize = 0x8000;
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  }
+
+  function base64ToArrayBuffer(base64) {
+    const binary = atob(String(base64 || ""));
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  class PSRWorkstationApp {
+    constructor() {
+      this.audio = null;
+      this.sty = null;
+      this.samples = null;
+      this.sampleEditor = null;
+      this.xgSynth = null;
+      this.otsSamples = null;
+      this._lastInitError = "";
+      this._bankSwitchToken = 0;
+      this._currentPitchBend = 0;
+      this._currentModulation = 0;
+
+      this.isPlaying = false;
+      this.acmpEnabled = true;
+      this.autoFillEnabled = true;
+      this.syncStartEnabled = true;
+      this.syncStopEnabled = false;
+
+      this.partR1 = true;
+      this.partR2 = false;
+      this.partLeft = true;
+      this.leftHold = false;
+      this.harmonyEnabled = false;
+
+      this.partVolumes = { r1: 1.0, r2: 0.78, left: 0.85 };
+      this.partMuted = { r1: false, r2: false, left: false };
+      this.channelFx = {};
+
+      this.samplesMasterVol = 1.0;
+      this.styleMasterVol = 1.0;
+      this.masterVolumeValue = 0.85;
+      this.masterEq = { low: 0, mid: 0, high: 0 };
+      this._eqNodes = null;
+
+      this.r1Program = 21;
+      this.r2Program = 27;
+      this.leftProgram = 33;
+      this.splitPointNote = 54;
+      this.transpose = 0;
+      this.activeTab = "main";
+      this.latencyHintMs = 12;
+
+      this.otsBankIndex = 0;
+      this.otsSlotIndex = 0;
+      this.activeOtsBank = 0;
+      this.activeOtsSlot = 0;
+      this.activePart = "r1";
+      this.customOtsAssignments = {};
+      this.otsSlotAssets = {};
+      this.otsBankConfigs = {};
+      this.bankRawFiles = {};
+      this.loadedSf2AndSamples = [];
+      this.stagedSample = null;
+      this.lastOtsStatus = "";
+
+      this.stepIndex = 0;
+      this._stepAccumulatorMs = 0;
+      this._lastRafTime = 0;
+      this._rafId = null;
+
+      this.heldLeftNotes = new Set();
+      this.heldRightNotes = new Set();
+      this.activeKeyElements = new Map();
+      this._midiAccess = null;
+
+      try {
+        this._loadPersistedBankConfigs();
+        this._ensureEngine();
+        this._init();
+      } catch (err) {
+        this._lastInitError = err?.message || String(err);
+        showMobileError(this._lastInitError, "init", formatErrorPath(err?.fileName), extractErrorCode(err) || "INIT_ERR");
+        console.error("Error inicializando PSRWorkstationApp:", err);
+      }
+    }
+
+    _bankIdx(v = this.otsBankIndex) {
+      return Math.max(0, Number(v) || 0);
+    }
+
+    _extractSectionBars(source = null) {
+      const raw =
+        source?.arrangement?.sectionBars ||
+        source?.sectionBars ||
+        source?.creatorState?.sectionBars ||
+        this.sty?.sectionBars ||
+        {};
+      const out = {};
+      if (raw && typeof raw === "object") {
+        Object.entries(raw).forEach(([sec, bars]) => {
+          const n = Math.max(1, Math.min(32, Math.round(Number(bars) || 0)));
+          if (n > 0) out[sec] = n;
+        });
+      }
+      return out;
+    }
+
+    _getChannelFx(ch) {
+      const fx = this.audio?.channelFx?.[ch] || this.channelFx[ch];
+      return {
+        volume: Number(fx?.volume ?? 1.0),
+        mute: Boolean(fx?.mute),
+        release: Number(fx?.release ?? 0.12),
+        cutTail: Boolean(fx?.cutTail)
+      };
+    }
+
+    _setChannelFx(ch, nextFx) {
+      const merged = { ...this._getChannelFx(ch), ...nextFx };
+      this.channelFx[ch] = merged;
+      this.audio?.setChannelFx?.(ch, merged);
+    }
+
+    _stripBuiltInStyles() {
+      if (!this.sty) return;
+      this.sty.library = [];
+      this.sty.presets = [];
+      if (!this.sty.styleName || /polca|polka|chamam[eé]|preset|demo/i.test(this.sty.styleName)) {
+        this.sty.styleName = "New Style";
+      }
+      this.sty.patterns ??= {};
+    }
+
+    _resetStyleToBlank(name = "New Style") {
+      if (!this.sty) return;
+      if (typeof this.sty.createNewStyle === "function") {
+        this.sty.createNewStyle(name, this.sty.tempo || 120, this.sty.timeSignature || "4/4");
+      } else {
+        this.sty.styleName = name;
+        this.sty.currentSection = "MAIN A";
+        this.sty.patterns = {};
+        this.sty.sectionBars = {};
+        try {
+          this.sty.saveDraftToStorage?.();
+        } catch (_) {}
+      }
+      this.sty.activePackId = null;
+      this.sty.loopInfo = null;
+      this.audio?.wavRack?.clearMemoryRack?.({ keepMetaParams: false });
+    }
+
+    createNewBlankStyle(name = "New Style") {
+      this._ensureEngine();
+      this._stripBuiltInStyles();
+      const cleanName = String(name || "New Style").trim() || "New Style";
+      this._resetStyleToBlank(cleanName);
+
+      const b = this._bankIdx();
+      const cfg = this._getOtsBankConfig(b);
+      cfg.styleId = null;
+      cfg.activePackId = null;
+      cfg.loopMeta = null;
+      cfg.styleName = cleanName;
+      cfg.styleData = this._snapshotCurrentStyle();
+      this._persistBankConfigs();
+
+      this.lastOtsStatus = `Nuevo estilo vacío listo: "${cleanName}"`;
+      this.refreshAllUI();
+    }
+
+    _getXgSynth() {
+      if (!this.xgSynth) {
+        this.xgSynth =
+          window.proXgSynth ||
+          (typeof window.ProXgArrangerSynth === "function" ? new window.ProXgArrangerSynth(this.audio || null) : null);
+        if (this.xgSynth && !window.proXgSynth) window.proXgSynth = this.xgSynth;
+      }
+      if (this.xgSynth && this.audio) this.xgSynth.audio = this.audio;
+      return this.xgSynth;
+    }
+
+    _getFullSoundLibrary() {
+      const map = new Map();
+      const add = (prog, name, family = "Voice") => {
+        const p = Number(prog);
+        if (!Number.isFinite(p) || p < 0 || p > 127) return;
+        const cp = Math.round(p);
+        if (!map.has(cp)) {
+          map.set(cp, { prog: cp, name: String(name || getVoiceName(cp)), family: String(family || "Voice") });
+        }
+      };
+      VOICE_CATALOG.forEach((v) => add(v.prog, v.name, v.family));
+      const synth = this._getXgSynth();
+      [synth?.voices, synth?.voiceList, synth?.catalog, synth?.programs, window.XG_VOICES, window.XG_VOICE_CATALOG].forEach((src) => {
+        if (!src) return;
+        const entries = Array.isArray(src)
+          ? src.map((v, i) => [v?.prog ?? v?.program ?? v?.id ?? i, v])
+          : src instanceof Map
+            ? Array.from(src.entries())
+            : Object.entries(src);
+        entries.forEach(([k, val]) => {
+          if (val && typeof val === "object") add(val.prog ?? val.program ?? k, val.name || val.label, val.family || val.category);
+          else add(k, val);
+        });
+      });
+      if (window.GM_XG_MAP && typeof window.GM_XG_MAP === "object") {
+        Object.entries(window.GM_XG_MAP).forEach(([k, e]) => {
+          const label = typeof e === "string" ? e : e?.name || e?.label || e?.xgName || "";
+          if (label) add(k, label, e?.family || "XG");
+        });
+      }
+      return Array.from(map.values()).sort((a, b) => a.prog - b.prog);
+    }
+
+    // --- IndexedDB (OTS / Media) ---
+    _openSf2Db() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error("IndexedDB no disponible"));
+        const req = indexedDB.open("psr_workstation_media_db", 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("media_files")) db.createObjectStore("media_files", { keyPath: "key" });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async _readPackMediaAssetByHash(hash) {
+      if (!hash || !window.indexedDB) return null;
+      try {
+        const db = await new Promise((resolve, reject) => {
+          const req = indexedDB.open("MX1StyleCreatorDB", 2);
+          req.onupgradeneeded = (e) => {
+            const d = e.target.result;
+            if (!d.objectStoreNames.contains("styleBackups")) d.createObjectStore("styleBackups", { keyPath: "id" });
+            if (!d.objectStoreNames.contains("styleMediaAssets")) d.createObjectStore("styleMediaAssets", { keyPath: "hash" });
+            if (!d.objectStoreNames.contains("expansionPacks")) d.createObjectStore("expansionPacks", { keyPath: "packId" });
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        return await new Promise((resolve) => {
+          const tx = db.transaction("styleMediaAssets", "readonly");
+          const req = tx.objectStore("styleMediaAssets").get(hash);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async _collectLoopInfoForBundle(packRecord = null) {
+      const candidates = [
+        this.audio?.loopInfo,
+        this.audio?.loopAsset,
+        this.audio?.activeLoop,
+        this.sty?.loopInfo
+      ];
+      for (const c of candidates) {
+        if (!c) continue;
+        if (c.blob instanceof Blob || c.audioBuffer || c.base64) {
+          return {
+            name: c.name || "loop.wav",
+            mime: c.mime || "audio/wav",
+            isLooping: c.isLooping !== false,
+            blob: c.blob || null,
+            audioBuffer: c.audioBuffer || null,
+            base64: c.base64 || null
+          };
+        }
+      }
+      const cfg = this._getOtsBankConfig(this.otsBankIndex);
+      const hash = packRecord?.loopMeta?.hash || cfg?.loopMeta?.hash || null;
+      if (hash) {
+        const row = await this._readPackMediaAssetByHash(hash);
+        if (row?.base64) {
+          return {
+            hash: row.hash,
+            name: row.name || packRecord?.loopMeta?.name || cfg?.loopMeta?.name || "loop.wav",
+            mime: row.mime || "audio/wav",
+            isLooping: (packRecord?.loopMeta?.isLooping ?? cfg?.loopMeta?.isLooping) !== false,
+            base64: row.base64
+          };
+        }
+      }
+      return null;
+    }
+
+    async _applyLoopAssetFromBundle(loopAsset, loopMeta = null) {
+      const asset = loopAsset || null;
+      const meta = loopMeta || (asset ? { hash: asset.hash, name: asset.name, mime: asset.mime, isLooping: asset.isLooping } : null);
+      if (!meta && !asset?.base64) return false;
+
+      let base64 = asset?.base64 || null;
+      let mime = asset?.mime || meta?.mime || "audio/wav";
+      if (!base64 && meta?.hash) {
+        const row = await this._readPackMediaAssetByHash(meta.hash);
+        if (row?.base64) {
+          base64 = row.base64;
+          mime = row.mime || mime;
+        }
+      }
+      if (!base64) return false;
+
+      const buf = base64ToArrayBuffer(base64);
+      const blob = new Blob([buf], { type: mime });
+      const info = {
+        hash: asset?.hash || meta?.hash || null,
+        name: asset?.name || meta?.name || "loop.wav",
+        mime,
+        base64,
+        isLooping: Boolean(asset?.isLooping ?? meta?.isLooping ?? true),
+        blob
+      };
+
+      if (this.audio) {
+        this.audio.loopInfo = info;
+        this.audio.loopAsset = info;
+        if (typeof this.audio.setLoopAsset === "function") await this.audio.setLoopAsset(info);
+        else if (typeof this.audio.loadLoopBlob === "function") await this.audio.loadLoopBlob(blob, info);
+      }
+      if (this.sty) this.sty.loopInfo = info;
+
+      const cfg = this._getOtsBankConfig(this.otsBankIndex);
+      cfg.loopMeta = {
+        hash: info.hash,
+        name: info.name,
+        mime: info.mime,
+        isLooping: info.isLooping
+      };
+      this._persistBankConfigs();
+      return true;
+    }
+
+    async _saveMediaFileToIdb(bankIdx, fileName, buf, mimeType = "application/octet-stream") {
+      if (!fileName || !buf) return false;
+      try {
+        const db = await this._openSf2Db();
+        const b = this._bankIdx(bankIdx);
+        const bytes = buf instanceof ArrayBuffer ? buf.slice(0) : buf.buffer.slice(0);
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction("media_files", "readwrite");
+          tx.objectStore("media_files").put({
+            key: `${b}::${fileName}`,
+            bank: b,
+            fileName,
+            mimeType,
+            data: bytes,
+            updatedAt: Date.now()
+          });
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error);
+        });
+        return true;
+      } catch (err) {
+        this.lastOtsStatus = `Error guardando en IDB (${fileName}): ${err?.message || err}`;
+        return false;
+      }
+    }
+
+    async _deleteMediaFileFromIdb(bankIdx, fileName) {
+      if (!fileName) return false;
+      try {
+        const db = await this._openSf2Db();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction("media_files", "readwrite");
+          tx.objectStore("media_files").delete(`${this._bankIdx(bankIdx)}::${fileName}`);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error);
+        });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async _readBankMediaFilesFromIdb(bankIdx = this.otsBankIndex) {
+      const b = this._bankIdx(bankIdx);
+      try {
+        const db = await this._openSf2Db();
+        const rows = await new Promise((resolve) => {
+          const req = db.transaction("media_files", "readonly").objectStore("media_files").getAll();
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => resolve([]);
+        });
+        return rows
+          .filter((r) => Number(r?.bank) === b && r?.fileName && r?.data)
+          .map((r) => {
+            const buf = r.data instanceof ArrayBuffer ? r.data : r.data.buffer;
+            return {
+              fileName: String(r.fileName),
+              mimeType: r.mimeType || "application/octet-stream",
+              byteLength: buf.byteLength,
+              base64: arrayBufferToBase64(buf)
+            };
+          });
+      } catch (_) {
+        return [];
+      }
+    }
+
+    async _collectBankSf2AndMedia(bankIdx = this.otsBankIndex) {
+      const b = this._bankIdx(bankIdx);
+      const items = await this._readBankMediaFilesFromIdb(b);
+      const sf2Files = [];
+      const extraMedia = [];
+      for (const it of items) {
+        if (!it?.fileName || !it?.base64) continue;
+        const entry = {
+          fileName: it.fileName,
+          mime: it.mimeType || "application/octet-stream",
+          size: it.byteLength || 0,
+          base64: it.base64
+        };
+        if (/\.sf2$/i.test(it.fileName)) sf2Files.push(entry);
+        else extraMedia.push(entry);
+      }
+      return { sf2Files, extraMedia };
+    }
+
+    async _restoreStylePackWavsIfNeeded(packId = null) {
+      const cfg = this._getOtsBankConfig(this.otsBankIndex);
+      const targetId =
+        packId ||
+        this.sty?.activePackId ||
+        cfg?.styleData?.meta?.activePackId ||
+        cfg?.activePackId ||
+        null;
+
+      const rack = this.audio?.wavRack;
+      if (!window.MX1ExpansionLoader?.listPacks || !window.MX1ExpansionLoader?.restorePackWavMappings) {
+        return 0;
+      }
+
+      if (!targetId) {
+        rack?.clearMemoryRack?.({ keepMetaParams: false });
+        return 0;
+      }
+
+      const packs = await window.MX1ExpansionLoader.listPacks().catch(() => []);
+      const pack = Array.isArray(packs) ? packs.find((p) => p?.packId === targetId) : null;
+      if (!pack) {
+        rack?.clearMemoryRack?.({ keepMetaParams: false });
+        return 0;
+      }
+
+      if (pack.loopMeta?.hash) {
+        await this._applyLoopAssetFromBundle(null, pack.loopMeta);
+      }
+
+      if (rack?.activePackId === pack.packId && rack.buffers?.size > 0) {
+        return rack.buffers.size;
+      }
+
+      if (this.sty) this.sty.activePackId = pack.packId;
+      if (cfg) cfg.activePackId = pack.packId;
+      return window.MX1ExpansionLoader
+        .restorePackWavMappings(pack, this.audio, null, { replaceMemory: true })
+        .catch(() => 0);
+    }
+
+    async _hydrateBankMediaFromIdb(bankIdx = this.otsBankIndex) {
+      const b = this._bankIdx(bankIdx);
+      this._ensureEngine();
+      const cfg = this._getOtsBankConfig(b);
+      const slotAssetsSrc = { ...(cfg.slotAssets || {}), ...this._sliceBankMap(this.otsSlotAssets, b) };
+      const assignmentsSrc = { ...(cfg.assignments || {}), ...this._sliceBankMap(this.customOtsAssignments, b) };
+
+      const items = await this._readBankMediaFilesFromIdb(b);
+      let restored = 0;
+
+      for (const item of items) {
+        const fname = item.fileName;
+        if (!fname || !item.base64) continue;
+        if (!this.loadedSf2AndSamples.includes(fname)) this.loadedSf2AndSamples.push(fname);
+
+        const target = this._resolveSlotPartForFile(fname, slotAssetsSrc, assignmentsSrc, b);
+        const key = `${target.bank}:${target.slot}:${target.part}`;
+        const alreadyLoaded = this.otsSamples?.slots?.get?.(key)?.fileName === fname;
+        if (alreadyLoaded) {
+          restored++;
+          continue;
+        }
+
+        const buf = base64ToArrayBuffer(item.base64);
+        const file = new File([buf], fname, { type: item.mimeType || "application/octet-stream" });
+        const prog = target.part === "left" ? this.leftProgram : target.part === "r2" ? this.r2Program : this.r1Program;
+
+        let ok = false;
+        if (typeof this.otsSamples?.loadFileForOts === "function") {
+          const r = await this.otsSamples.loadFileForOts(file, {
+            bank: target.bank,
+            slot: target.slot,
+            part: target.part,
+            program: prog
+          });
+          ok = Boolean(r?.ok);
+        }
+        if (!ok && typeof this.samples?.registerAssetForOtsPart === "function") {
+          const r = await this.samples.registerAssetForOtsPart(target.part, file, target.bank, prog, target.slot, this);
+          ok = Boolean(r?.ok);
+        }
+        if (ok) restored++;
+      }
+
+      if (cfg.loopMeta?.hash) {
+        await this._applyLoopAssetFromBundle(null, cfg.loopMeta);
+      }
+
+      const restoredPackWav = await this._restoreStylePackWavsIfNeeded(cfg.activePackId);
+
+      if (restored > 0 || restoredPackWav > 0) {
+        this.lastOtsStatus = `Restaurados ${restored} SF2/WAV OTS del bank ${b + 1}${restoredPackWav ? ` • ${restoredPackWav} WAV rack` : ""}`;
+      }
+      this.refreshAllUI();
+      return restored + restoredPackWav;
+    }
+
+    // --- Engine ---
+    _ensureEngine() {
+      const AudioCtor = window.StyleAudioEngine || window.AudioEngine || null;
+      try {
+        if (!this.audio && AudioCtor) this.audio = new AudioCtor();
+      } catch (e) {
+        this._lastInitError = e?.message || String(e);
+      }
+      try {
+        if (!this.samples && window.SampleSupport) this.samples = new window.SampleSupport(this.audio);
+        else if (this.samples && this.audio && !this.samples.audio) this.samples.audio = this.audio;
+      } catch (_) {}
+      try {
+        if (!this.otsSamples && typeof window.OtsSamplesEngine === "function") {
+          this.otsSamples = new window.OtsSamplesEngine({
+            app: this,
+            audio: this.audio,
+            support: this.samples
+          });
+        }
+      } catch (_) {}
+      try {
+        if (!this.sty && window.StyEngine) this.sty = new window.StyEngine();
+        if (this.sty && this.audio) this.sty.syncToAudioEngine?.(this.audio);
+      } catch (_) {}
+      try {
+        if (!this.sampleEditor && window.KorgSampleEditor) this.sampleEditor = new window.KorgSampleEditor(this);
+      } catch (_) {}
+
+      if (this.audio?.wavRack && !this.audio.wavRack.audio) {
+        this.audio.wavRack.audio = this.audio;
+      }
+
+      this._stripBuiltInStyles();
+      this._getXgSynth();
+      this._applyMasterBusesAndEq();
+      return Boolean(this.sty && this.audio);
+    }
+
+    _applyMasterBusesAndEq() {
+      if (!this.audio) return;
+      try {
+        const ctx = this.audio.ctx;
+        const master = this.audio.masterGain;
+        if (ctx?.createBiquadFilter && master?.connect && !this.audio._externalEqInserted) {
+          if (this._eqNodes && this._eqNodes.low.context !== ctx) this._eqNodes = null;
+          if (!this._eqNodes) {
+            const low = Object.assign(ctx.createBiquadFilter(), { type: "lowshelf" });
+            low.frequency.value = 180;
+            const mid = Object.assign(ctx.createBiquadFilter(), { type: "peaking", Q: 1.0 });
+            mid.frequency.value = 1100;
+            const high = Object.assign(ctx.createBiquadFilter(), { type: "highshelf" });
+            high.frequency.value = 4200;
+            low.connect(mid);
+            mid.connect(high);
+            high.connect(ctx.destination);
+            master.connect(low);
+            this.audio._externalEqInserted = true;
+            this._eqNodes = { low, mid, high };
+          }
+          this._eqNodes.low.gain.value = Number(this.masterEq.low) || 0;
+          this._eqNodes.mid.gain.value = Number(this.masterEq.mid) || 0;
+          this._eqNodes.high.gain.value = Number(this.masterEq.high) || 0;
+        }
+      } catch (_) {}
+    }
+
+    setSamplesMasterVolume(val) {
+      this.samplesMasterVol = clampGain(val, 1.5);
+      if (this.otsSamples?._otsBus?.gain && this.audio?.ctx) {
+        this.otsSamples._otsBus.gain.gain.setTargetAtTime(this.samplesMasterVol, this.audio.ctx.currentTime, 0.015);
+      }
+      this._applyMasterBusesAndEq();
+    }
+
+    setStyleMasterVolume(val) {
+      this.styleMasterVol = clampGain(val, 1.5);
+      if (this.audio?.acmpGain?.gain && this.audio?.ctx) {
+        this.audio.acmpGain.gain.setTargetAtTime(this.styleMasterVol, this.audio.ctx.currentTime, 0.015);
+      }
+      this._applyMasterBusesAndEq();
+    }
+
+    setMasterEq(band, dbVal) {
+      if (!["low", "mid", "high"].includes(band)) return;
+      this.masterEq[band] = Math.max(-12, Math.min(12, Number(dbVal) || 0));
+      this._applyMasterBusesAndEq();
+    }
+
+    setMasterVolumeValue(val) {
+      const clamped = clampGain(val, 1);
+      this.masterVolumeValue = clamped;
+      if (typeof this.audio?.setMasterVolume === "function") {
+        this.audio.setMasterVolume(clamped);
+      } else if (this.audio?.masterGain?.gain && this.audio?.ctx) {
+        this.audio.masterGain.gain.setTargetAtTime(clamped, this.audio.ctx.currentTime, 0.015);
+      }
+      const hiddenSlider = document.getElementById("masterVolume");
+      if (hiddenSlider) hiddenSlider.value = String(clamped);
+      this._syncConsoleVolumeUI(clamped);
+    }
+
+    _syncConsoleVolumeUI(val = this.masterVolumeValue) {
+      const pct = Math.round(clampGain(val, 1) * 100);
+      const ledColor = pct <= 12 ? "#ef4444" : pct >= 88 ? "#38bdf8" : "#22c55e";
+      const unit = document.getElementById("volConsoleUnit");
+      if (unit) {
+        unit.style.setProperty("--vol-pct", `${pct}%`);
+        unit.style.setProperty("--vol-color", ledColor);
+      }
+      const stage = document.getElementById("masterVolStage");
+      if (stage) stage.setAttribute("aria-valuenow", String(pct));
+      const pctEl = document.getElementById("masterVolPct");
+      if (pctEl) pctEl.textContent = `${pct}%`;
+    }
+
+    // --- Carga directa SF2 / WAV / MP3 / OGG (OTS intacto) ---
+    async loadOtsMediaFileDirect(file, slotIdx = this.otsSlotIndex, partKey = this.activePart) {
+      if (!file) {
+        this.lastOtsStatus = "No se recibió ningún archivo.";
+        this.refreshAllUI();
+        return false;
+      }
+      this._ensureEngine();
+
+      const b = this._bankIdx(this.otsBankIndex);
+      const s = Math.max(0, Math.min(3, Number(slotIdx) || 0));
+      const p = ["r1", "r2", "left"].includes(String(partKey || "").toLowerCase())
+        ? String(partKey).toLowerCase()
+        : "r1";
+      const prog = p === "left" ? this.leftProgram : p === "r2" ? this.r2Program : this.r1Program;
+      const isSf2 = /\.sf2$/i.test(file.name);
+
+      let loadedOk = false;
+      let statusMsg = "";
+
+      if (typeof this.otsSamples?.loadFileForOts === "function") {
+        const res = await this.otsSamples.loadFileForOts(file, {
+          bank: b,
+          slot: s,
+          part: p,
+          program: prog
+        });
+        loadedOk = Boolean(res?.ok);
+        statusMsg = res?.error || res?.warning || "";
+      }
+
+      if (!loadedOk && typeof this.samples?.registerAssetForOtsPart === "function") {
+        const supRes = await this.samples.registerAssetForOtsPart(p, file, b, prog, s, this);
+        loadedOk = Boolean(supRes?.ok);
+        statusMsg = supRes?.error || supRes?.warning || "";
+      }
+
+      if (!loadedOk) {
+        this.lastOtsStatus = statusMsg || `No se pudo cargar ${file.name}`;
+        this.refreshAllUI();
+        return false;
+      }
+
+      if (!this.loadedSf2AndSamples.includes(file.name)) {
+        this.loadedSf2AndSamples.push(file.name);
+      }
+
+      let savedIdb = false;
+      try {
+        const arrBuf = await file.arrayBuffer();
+        savedIdb = await this._saveMediaFileToIdb(b, file.name, arrBuf, file.type || "application/octet-stream");
+      } catch (_) {}
+
+      const key = `${b}:${s}:${p}`;
+      this.customOtsAssignments[key] = file.name;
+      this.otsSlotAssets[key] = {
+        type: isSf2 ? "sf2" : "sample",
+        fileName: file.name,
+        name: file.name
+      };
+
+      const cfg = this._getOtsBankConfig(b);
+      cfg.loadedFiles = this.loadedSf2AndSamples.slice();
+      cfg.assignments = this._sliceBankMap(this.customOtsAssignments, b);
+      cfg.slotAssets = this._sliceBankMap(this.otsSlotAssets, b);
+      this._persistBankConfigs();
+
+      const idbNote = savedIdb ? "" : " • AVISO: no se guardó en IDB (cuota/error)";
+      this.lastOtsStatus = statusMsg
+        ? `Cargado "${file.name}" (${statusMsg})${idbNote}`
+        : `Cargado "${file.name}" → OTS ${s + 1} (${p.toUpperCase()})${idbNote}`;
+      this.refreshAllUI();
+      return true;
+    }
+
+    _openOtsMediaPicker() {
+      const picker = Object.assign(document.createElement("input"), {
+        type: "file",
+        accept: ".sf2,.wav,.mp3,.ogg,audio/*,application/octet-stream"
+      });
+      picker.style.cssText = "position:fixed;left:-9999px;opacity:0;";
+      document.body.appendChild(picker);
+
+      picker.addEventListener("change", async (e) => {
+        const f = e.target.files?.[0];
+        picker.remove();
+        if (!f) {
+          this.lastOtsStatus = "No se seleccionó ningún archivo.";
+          this.refreshAllUI();
+          return;
+        }
+        this.lastOtsStatus = `Cargando "${f.name}"...`;
+        this.refreshAllUI();
+        await this.loadOtsMediaFileDirect(f, this.otsSlotIndex, this.activePart);
+      });
+
+      picker.click();
+    }
+
+    // --- Sample Editor & Vertical Mixer ---
+    _toggleEditorNodes(show) {
+      const restore = (node) => {
+        if (!(node instanceof Element)) return;
+        if (show) {
+          node.hidden = false;
+          node.removeAttribute("hidden");
+          node.removeAttribute("aria-hidden");
+          ["display", "visibility", "opacity", "pointer-events"].forEach((p) => node.style.removeProperty(p));
+          if (getComputedStyle(node).display === "none") node.style.setProperty("display", "flex", "important");
+          node.style.setProperty("visibility", "visible", "important");
+          node.style.setProperty("opacity", "1", "important");
+          node.style.setProperty("pointer-events", "auto", "important");
+          node.classList.add("open", "active", "visible", "show", "is-open");
+        } else {
+          node.hidden = true;
+          node.style.setProperty("display", "none", "important");
+          node.style.setProperty("visibility", "hidden", "important");
+          node.style.setProperty("opacity", "0", "important");
+          node.style.setProperty("pointer-events", "none", "important");
+          node.classList.remove("open", "active", "visible", "show", "is-open");
+          node.setAttribute("aria-hidden", "true");
+        }
+      };
+      ["overlay", "modal", "root", "el", "container", "backdrop", "dialog"].forEach((p) => restore(this.sampleEditor?.[p]));
+      document.querySelectorAll(EDITOR_SELECTORS).forEach((el) => {
+        if (el.id !== "lcdTabDrawer" && !el.closest("#lcdTabDrawer")) restore(el);
+      });
+    }
+
+    openSampleEditor(partKey = null) {
+      this._ensureEngine();
+      const part = String(partKey || this.activePart || "r1").toLowerCase();
+      if (["r1", "r2", "left"].includes(part)) this.activePart = part;
+      if (!this.sampleEditor && window.KorgSampleEditor) this.sampleEditor = new window.KorgSampleEditor(this);
+      if (this.sampleEditor) {
+        Object.assign(this.sampleEditor, {
+          app: this,
+          audio: this.audio,
+          samples: this.samples,
+          activePart: this.activePart,
+          isOpen: true
+        });
+        this._toggleEditorNodes(true);
+        try {
+          this.sampleEditor.open?.(this.activePart);
+        } catch (_) {}
+        this._toggleEditorNodes(true);
+      }
+      return Boolean(this.sampleEditor);
+    }
+
+    closeSampleEditorSafely() {
+      if (this.sampleEditor) {
+        this.sampleEditor.isOpen = false;
+        try {
+          this.sampleEditor.close?.();
+        } catch (_) {}
+      }
+      this._toggleEditorNodes(false);
+    }
+
+    openVerticalMixer() {
+      this._ensureEngine();
+      let modal = document.getElementById("psrVerticalMixerModal");
+      if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "psrVerticalMixerModal";
+        modal.style.cssText =
+          "position:fixed;inset:0;z-index:9990;background:rgba(2,8,18,0.86);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:12px;";
+        document.body.appendChild(modal);
+        modal.addEventListener("click", (e) => {
+          if (e.target === modal) this.closeVerticalMixer();
+        });
+      }
+
+      const vRangeStyle =
+        "writing-mode:vertical-lr;direction:rtl;-webkit-appearance:slider-vertical;appearance:slider-vertical;width:24px;height:110px;cursor:pointer;touch-action:none;accent-color:#38bdf8;margin:2px 0;";
+
+      const partItems = ["r1", "r2", "left"].map((k) => ({
+        kind: "part",
+        key: k,
+        label: k.toUpperCase(),
+        vol: this.partVolumes[k],
+        muted: this.partMuted[k],
+        enabled: k === "r1" ? this.partR1 : k === "r2" ? this.partR2 : this.partLeft
+      }));
+
+      const chItems = MIXER_CHANNELS.map((ch) => {
+        const fx = this._getChannelFx(ch);
+        return { kind: "ch", key: String(ch), label: CHANNEL_LABELS[ch], vol: fx.volume, muted: fx.mute, enabled: true };
+      });
+
+      const isOn = (item) => item.enabled && !item.muted && item.vol > 0.005;
+
+      const stripsHtml = [...partItems, ...chItems]
+        .map((item) => {
+          const attrF = item.kind === "part" ? `data-vmx-fader-part="${item.key}"` : `data-vmx-fader-ch="${item.key}"`;
+          const attrM = item.kind === "part" ? `data-vmx-mute-part="${item.key}"` : `data-vmx-mute-ch="${item.key}"`;
+          const attrV = item.kind === "part" ? `data-vmx-val-part="${item.key}"` : `data-vmx-val-ch="${item.key}"`;
+          return `
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:4px;min-width:44px;background:rgba(15,23,42,0.92);border:1px solid rgba(56,189,248,0.25);border-radius:7px;padding:6px 4px;">
+              <span ${attrV} style="font-size:10px;font-weight:700;color:#7dd3fc;">${Math.round(item.vol * 100)}%</span>
+              <input type="range" ${attrF} min="0" max="1.4" step="0.02" value="${item.vol}" style="${vRangeStyle}" />
+              <button type="button" ${attrM} class="hw-btn small ${isOn(item) ? "active" : ""}" style="padding:2px 4px;font-size:9px;width:100%;touch-action:manipulation;">${item.label}</button>
+            </div>`;
+        })
+        .join("");
+
+      const eqBand = (id, label, val) => `
+        <div style="display:flex;flex-direction:column;gap:3px;">
+          <span id="vmxLblEq${id}">EQ ${label}: <strong>${val > 0 ? "+" : ""}${val} dB</strong></span>
+          <input type="range" id="vmxEq${id}" min="-12" max="12" step="1" value="${val}" style="height:18px;touch-action:none;accent-color:#38bdf8;" />
+        </div>`;
+
+      modal.innerHTML = `
+        <div style="width:100%;max-width:760px;max-height:92vh;overflow-y:auto;background:#071324;border:1px solid #38bdf8;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:12px;box-shadow:0 16px 40px rgba(0,0,0,0.65);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(125,211,252,0.22);padding-bottom:8px;">
+            <strong style="font-size:13px;color:#7dd3fc;letter-spacing:0.5px;">MIXER VERTICAL • CANALES, MASTERS & EQ</strong>
+            <button type="button" id="btnCloseVerticalMixer" class="hw-btn small active" style="padding:4px 10px;font-size:11px;">✕ CERRAR</button>
+          </div>
+          <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;">${stripsHtml}</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;border-top:1px solid rgba(125,211,252,0.2);padding-top:10px;font-size:11px;color:#bae6fd;">
+            <div style="display:flex;flex-direction:column;gap:4px;background:rgba(15,23,42,0.75);padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.2);">
+              <span id="vmxLblSamples">MASTER SAMPLES: <strong>${Math.round(this.samplesMasterVol * 100)}%</strong></span>
+              <input type="range" id="vmxSamplesVol" min="0" max="1.5" step="0.02" value="${this.samplesMasterVol}" style="height:18px;touch-action:none;accent-color:#34d399;" />
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;background:rgba(15,23,42,0.75);padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.2);">
+              <span id="vmxLblStyle">MASTER STYLE: <strong>${Math.round(this.styleMasterVol * 100)}%</strong></span>
+              <input type="range" id="vmxStyleVol" min="0" max="1.5" step="0.02" value="${this.styleMasterVol}" style="height:18px;touch-action:none;accent-color:#38bdf8;" />
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:rgba(15,23,42,0.75);padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.2);font-size:11px;color:#e2e8f0;">
+            ${eqBand("Low", "LOW", this.masterEq.low)}
+            ${eqBand("Mid", "MID", this.masterEq.mid)}
+            ${eqBand("High", "HIGH", this.masterEq.high)}
+          </div>
+        </div>`;
+      modal.style.display = "flex";
+
+      modal.querySelector("#btnCloseVerticalMixer")?.addEventListener("click", () => this.closeVerticalMixer());
+      modal.querySelectorAll("[data-vmx-fader-part]").forEach((s) =>
+        s.addEventListener("input", (e) => {
+          const k = s.dataset.vmxFaderPart;
+          const v = Number(e.target.value);
+          this.partVolumes[k] = v;
+          const badge = modal.querySelector(`[data-vmx-val-part="${k}"]`);
+          if (badge) badge.textContent = `${Math.round(v * 100)}%`;
+        })
+      );
+      modal.querySelectorAll("[data-vmx-mute-part]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.vmxMutePart;
+          this.partMuted[k] = !this.partMuted[k];
+          if (!this.partMuted[k]) {
+            if (k === "r1") this.partR1 = true;
+            if (k === "r2") this.partR2 = true;
+            if (k === "left") this.partLeft = true;
+          }
+          btn.classList.toggle("active", !this.partMuted[k] && this.partVolumes[k] > 0.005);
+          this.refreshAllUI();
+        })
+      );
+      modal.querySelectorAll("[data-vmx-fader-ch]").forEach((s) =>
+        s.addEventListener("input", (e) => {
+          const ch = Number(s.dataset.vmxFaderCh);
+          const v = Number(e.target.value);
+          const badge = modal.querySelector(`[data-vmx-val-ch="${ch}"]`);
+          if (badge) badge.textContent = `${Math.round(v * 100)}%`;
+          this._setChannelFx(ch, { volume: v });
+        })
+      );
+      modal.querySelectorAll("[data-vmx-mute-ch]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          const ch = Number(btn.dataset.vmxMuteCh);
+          const cur = this._getChannelFx(ch);
+          const nextMute = !cur.mute;
+          this._setChannelFx(ch, { mute: nextMute });
+          btn.classList.toggle("active", !nextMute && cur.volume > 0.005);
+        })
+      );
+      const bindRange = (id, lblSel, setter, fmt) => {
+        modal.querySelector(id)?.addEventListener("input", (e) => {
+          setter(e.target.value);
+          const lbl = modal.querySelector(lblSel);
+          if (lbl) lbl.textContent = fmt();
+        });
+      };
+      bindRange("#vmxSamplesVol", "#vmxLblSamples strong", (v) => this.setSamplesMasterVolume(v), () => `${Math.round(this.samplesMasterVol * 100)}%`);
+      bindRange("#vmxStyleVol", "#vmxLblStyle strong", (v) => this.setStyleMasterVolume(v), () => `${Math.round(this.styleMasterVol * 100)}%`);
+      ["Low", "Mid", "High"].forEach((band) => {
+        const key = band.toLowerCase();
+        bindRange(
+          `#vmxEq${band}`,
+          `#vmxLblEq${band} strong`,
+          (v) => this.setMasterEq(key, v),
+          () => `${this.masterEq[key] > 0 ? "+" : ""}${this.masterEq[key]} dB`
+        );
+      });
+    }
+
+    closeVerticalMixer() {
+      const modal = document.getElementById("psrVerticalMixerModal");
+      if (modal) modal.style.display = "none";
+      if (this.activeTab === "mixer") {
+        this.activeTab = "main";
+        this.refreshAllUI();
+      }
+    }
+
+    // --- Banks & Style Snapshots ---
+    _getOtsBankConfig(bankIdx = this.otsBankIndex) {
+      const b = this._bankIdx(bankIdx);
+      const fb = OTS_BANKS[b] || OTS_BANKS[0];
+      return (this.otsBankConfigs[b] ??= {
+        bank: b,
+        name: fb?.name || `Bank ${b + 1}`,
+        styleId: null,
+        activePackId: null,
+        loopMeta: null,
+        styleName: "New Style",
+        styleData: null,
+        sampleAssets: null,
+        otsSlots: fb?.slots ? cloneJson(fb.slots, null) : null,
+        assignments: {},
+        slotAssets: {},
+        savedAt: null
+      });
+    }
+
+    setOtsBankName(bankIdx, newName) {
+      const cfg = this._getOtsBankConfig(bankIdx);
+      const clean = String(newName || "").trim();
+      if (clean) {
+        cfg.name = clean;
+        if (OTS_BANKS[bankIdx]) OTS_BANKS[bankIdx].name = clean;
+        this.lastOtsStatus = `Bank renombrado a "${clean}"`;
+      }
+      this._persistBankConfigs();
+      this.refreshAllUI();
+    }
+
+    async stepBank(delta) {
+      const token = ++this._bankSwitchToken;
+      const total = Math.max(OTS_BANKS.length, Object.keys(this.otsBankConfigs || {}).length, 2);
+      const nextIdx = (this.otsBankIndex + (Number(delta) || 0) + total) % total;
+      this.otsBankIndex = this.activeOtsBank = nextIdx;
+
+      const cfg = this._getOtsBankConfig(nextIdx);
+      if (cfg.styleData || cfg.styleId) this._applyStyleSnapshot(cfg.styleData);
+      else {
+        this._resetStyleToBlank("New Style");
+        cfg.styleId = null;
+        cfg.activePackId = null;
+        cfg.loopMeta = null;
+        cfg.styleName = "New Style";
+        cfg.styleData = this._snapshotCurrentStyle();
+        this._persistBankConfigs();
+      }
+      if (token === this._bankSwitchToken) {
+        this._applyOtsSlot(this.otsSlotIndex, true);
+        void this._hydrateBankMediaFromIdb(nextIdx);
+      }
+    }
+
+    _snapshotCurrentStyle() {
+      if (!this.sty) return null;
+      const cfg = this._getOtsBankConfig(this.otsBankIndex);
+      const activePackId =
+        this.sty.activePackId ||
+        cfg?.styleData?.meta?.activePackId ||
+        cfg?.activePackId ||
+        null;
+      const sectionBars = this._extractSectionBars(cfg?.styleData);
+      const channelFx = {};
+      MIXER_CHANNELS.forEach((ch) => {
+        channelFx[ch] = this._getChannelFx(ch);
+      });
+      const raw = {
+        format: "mx1-style-v1",
+        exportedAt: new Date().toISOString(),
+        meta: {
+          styleName: this.sty.styleName || "New Style",
+          tempo: Number(this.sty.tempo) || 120,
+          timeSignature: this.sty.timeSignature || "4/4",
+          currentSection: this.sty.currentSection || "MAIN A",
+          currentChord: this.sty.currentChord || "C",
+          activePresetId: this.sty.activePresetId || null,
+          activePackId
+        },
+        arrangement: {
+          sectionBars
+        },
+        mixer: {
+          channelPrograms: cloneJson(this.sty.channelPrograms, {}),
+          channelBanks: cloneJson(this.sty.channelBanks, {}),
+          channelFx,
+          drumNoteVolumes: cloneJson(this.sty.drumNoteVolumes, {}),
+          mutedChannels: cloneJson(this.sty.mutedChannels, []),
+          soloChannels: cloneJson(this.sty.soloChannels, [])
+        },
+        patterns: cloneJson(this.sty.patterns, {})
+      };
+      if (typeof window.validateAndMigrateStyle === "function") {
+        const res = window.validateAndMigrateStyle(raw);
+        if (res.ok && res.style) {
+          res.style.meta = { ...(res.style.meta || {}), activePackId };
+          res.style.arrangement = {
+            ...(res.style.arrangement || {}),
+            sectionBars: { ...sectionBars, ...(res.style.arrangement?.sectionBars || {}) }
+          };
+          return res.style;
+        }
+      }
+      return raw;
+    }
+
+    _applyStyleSnapshot(snapshot) {
+      if (!this.sty || !snapshot || typeof snapshot !== "object") return;
+      const incomingBars = this._extractSectionBars(snapshot);
+      let normalized = snapshot;
+      if (typeof window.validateAndMigrateStyle === "function") {
+        const res = window.validateAndMigrateStyle(snapshot);
+        if (res.ok && res.style) normalized = res.style;
+      }
+      const meta = normalized.meta || normalized;
+      const mixer = normalized.mixer || normalized;
+      const arr = normalized.arrangement || normalized;
+
+      const activePackId = meta.activePackId || snapshot?.meta?.activePackId || null;
+      this.sty.activePackId = activePackId || null;
+      if (this.audio?.wavRack && this.audio.wavRack.activePackId !== this.sty.activePackId) {
+        this.audio.wavRack.clearMemoryRack?.({ keepMetaParams: false });
+        this.audio.wavRack.setActivePack?.(this.sty.activePackId);
+      }
+
+      if (typeof this.sty.applySnapshot === "function") {
+        this.sty.applySnapshot(normalized);
+        this.sty.activePackId = activePackId || null;
+      } else {
+        if (meta.styleName) this.sty.styleName = meta.styleName;
+        if (meta.tempo) this.sty.tempo = Number(meta.tempo) || 120;
+        if (meta.timeSignature) this.sty.timeSignature = meta.timeSignature;
+        if (meta.currentChord) this.sty.currentChord = meta.currentChord;
+        if (mixer.channelPrograms) this.sty.channelPrograms = cloneJson(mixer.channelPrograms, {});
+        if (mixer.channelBanks) this.sty.channelBanks = cloneJson(mixer.channelBanks, {});
+        if (normalized.patterns) this.sty.patterns = cloneJson(normalized.patterns, {});
+        if (arr.sectionBars) this.sty.sectionBars = cloneJson(arr.sectionBars, {});
+        if (meta.currentSection) this.sty.setSection?.(meta.currentSection, this.audio);
+      }
+
+      const mergedBars = { ...(arr.sectionBars || {}), ...incomingBars };
+      if (Object.keys(mergedBars).length) {
+        this.sty.sectionBars = { ...(this.sty.sectionBars || {}), ...mergedBars };
+      }
+
+      const tempo = Number(this.sty.tempo || meta.tempo || 120);
+      this.audio?.setTempo?.(tempo);
+      if (mixer.channelFx && typeof mixer.channelFx === "object") {
+        Object.entries(mixer.channelFx).forEach(([chStr, fx]) => {
+          const ch = Number(chStr);
+          if (Number.isFinite(ch) && fx) this._setChannelFx(ch, fx);
+        });
+      }
+      if (this.audio) {
+        if (typeof this.audio.applyBankSnapshot === "function") {
+          this.audio.applyBankSnapshot({
+            tempo,
+            channelPrograms: this.sty.channelPrograms,
+            channelBanks: this.sty.channelBanks,
+            channelFx: mixer.channelFx || this.channelFx,
+            drumNoteVolumes: mixer.drumNoteVolumes,
+            mutedChannels: mixer.mutedChannels,
+            soloChannels: mixer.soloChannels
+          });
+        } else if (this.sty.channelPrograms) {
+          Object.entries(this.sty.channelPrograms).forEach(([ch, prog]) => {
+            this.audio.setChannelProgram?.(Number(ch), normalizeXgProgram(prog), Number(this.sty.channelBanks?.[ch] ?? 0));
+          });
+          this.audio.refreshStyle?.(this.sty);
+        }
+      }
+      try {
+        this.sty.saveDraftToStorage?.();
+      } catch (_) {}
+    }
+
+    _sliceBankMap(sourceMap, bankIdx) {
+      const prefix = `${this._bankIdx(bankIdx)}:`;
+      const out = {};
+      Object.entries(sourceMap || {}).forEach(([k, v]) => {
+        if (k.startsWith(prefix)) out[k] = v;
+      });
+      return out;
+    }
+
+    saveBank(bankIdx = this.otsBankIndex, customStyleName = null) {
+      try {
+        this._ensureEngine();
+        const b = this._bankIdx(bankIdx);
+        const cfg = this._getOtsBankConfig(b);
+        const renameInput = document.getElementById("inputRenameBank")?.value?.trim();
+        if (renameInput) {
+          cfg.name = renameInput;
+          if (OTS_BANKS[b]) OTS_BANKS[b].name = cfg.name;
+        }
+        const snapshot = this._snapshotCurrentStyle() || { styleName: cfg.styleName || "New Style" };
+        if (customStyleName?.trim()) {
+          if (snapshot.meta) snapshot.meta.styleName = customStyleName.trim();
+          if (this.sty) this.sty.styleName = customStyleName.trim();
+        }
+        const resolvedName = snapshot.meta?.styleName || snapshot.styleName || cfg.styleName || "New Style";
+        cfg.styleName = resolvedName;
+        cfg.activePackId = snapshot.meta?.activePackId || cfg.activePackId || this.sty?.activePackId || null;
+        cfg.styleData = cloneJson(snapshot, snapshot);
+        cfg.otsSlots = OTS_BANKS[b]?.slots ? cloneJson(OTS_BANKS[b].slots, []) : cfg.otsSlots;
+        cfg.assignments = this._sliceBankMap(this.customOtsAssignments, b);
+        cfg.slotAssets = this._sliceBankMap(this.otsSlotAssets, b);
+        cfg.savedAt = new Date().toISOString();
+        try {
+          this.sty?.saveDraftToStorage?.();
+        } catch (_) {}
+        const storageOk = this._persistBankConfigs();
+        this.lastOtsStatus = storageOk
+          ? `Bank "${cfg.name}" guardado (${resolvedName}).`
+          : `Bank "${cfg.name}" guardado en memoria.`;
+        this.refreshAllUI();
+        return true;
+      } catch (err) {
+        this.lastOtsStatus = `Error al guardar bank: ${err?.message || err}`;
+        this.refreshAllUI();
+        return false;
+      }
+    }
+
+    assignVoiceOrSampleToOts(slotIdx, voiceOrSample) {
+      const b = this._bankIdx();
+      const s = Math.max(0, Math.min(3, Number(slotIdx) || 0));
+      const part = String(this.activePart || "r1").toLowerCase();
+      const slotCfg = (OTS_BANKS[b] || OTS_BANKS[0])?.slots?.[s];
+      const key = `${b}:${s}:${part}`;
+
+      if (typeof voiceOrSample?.prog === "number") {
+        const prog = clampProg(voiceOrSample.prog);
+        const vName = voiceOrSample.name || getVoiceName(prog);
+        if (part === "left") {
+          this.leftProgram = prog;
+          this.partLeft = true;
+          if (slotCfg) slotCfg.leftProg = prog;
+        } else if (part === "r2") {
+          this.r2Program = prog;
+          this.partR2 = true;
+          if (slotCfg) slotCfg.r2Prog = prog;
+        } else {
+          this.r1Program = prog;
+          this.partR1 = true;
+          if (slotCfg) slotCfg.r1Prog = prog;
+        }
+        this.customOtsAssignments[key] = vName;
+        this.otsSlotAssets[key] = { type: "gm", prog, name: vName };
+        this.lastOtsStatus = `${vName} -> OTS ${s + 1} (${part.toUpperCase()})`;
+      } else if (voiceOrSample?.id) {
+        const label = voiceOrSample.name || voiceOrSample.id;
+        this.customOtsAssignments[key] = label;
+        this.otsSlotAssets[key] = { type: "file", fileName: label, name: label };
+        this.lastOtsStatus = `"${label}" -> OTS ${s + 1} (${part.toUpperCase()})`;
+      }
+
+      const cfg = this._getOtsBankConfig(b);
+      cfg.otsSlots = OTS_BANKS[b]?.slots ? cloneJson(OTS_BANKS[b].slots, null) : cfg.otsSlots;
+      cfg.assignments = this._sliceBankMap(this.customOtsAssignments, b);
+      cfg.slotAssets = this._sliceBankMap(this.otsSlotAssets, b);
+      this._persistBankConfigs();
+      this.refreshAllUI();
+    }
+
+    deleteLoadedFileOrAsset(fileNameOrPart) {
+      if (!fileNameOrPart) return;
+      const target = String(fileNameOrPart);
+      const b = this._bankIdx();
+      this.loadedSf2AndSamples = this.loadedSf2AndSamples.filter((f) => f !== target);
+      void this._deleteMediaFileFromIdb(b, target);
+      Object.keys(this.otsSlotAssets).forEach((k) => {
+        const val = this.otsSlotAssets[k];
+        if (val?.fileName === target || k.endsWith(`:${target.toLowerCase()}`)) {
+          delete this.otsSlotAssets[k];
+          delete this.customOtsAssignments[k];
+        }
+      });
+      this.otsSamples?.slots?.forEach((entry, k) => {
+        if (entry?.fileName === target) this.otsSamples.slots.delete(k);
+      });
+      const cfg = this._getOtsBankConfig(b);
+      cfg.loadedFiles = this.loadedSf2AndSamples.slice();
+      cfg.slotAssets = this._sliceBankMap(this.otsSlotAssets, b);
+      this._persistBankConfigs();
+      this.refreshAllUI();
+    }
+
+    async exportOtsBankBackup(bankIdx = this.otsBankIndex) {
+      try {
+        this._ensureEngine();
+        const b = this._bankIdx(bankIdx);
+        this.saveBank(b);
+
+        const cfg = this._getOtsBankConfig(b);
+        const stylePkg = cloneJson(this._snapshotCurrentStyle() || cfg.styleData, {});
+        const title = stylePkg?.meta?.styleName || cfg.name || `bank_${b + 1}`;
+        this.lastOtsStatus = `Exportando "${title}" (MX1 + WAV + SF2 + Loop)...`;
+        this.refreshAllUI();
+
+        const { sf2Files, extraMedia } = await this._collectBankSf2AndMedia(b);
+        const assignments = this._sliceBankMap(this.customOtsAssignments, b);
+        const slotAssets = this._sliceBankMap(this.otsSlotAssets, b);
+        const sectionBars = this._extractSectionBars(stylePkg);
+        const loopInfo = await this._collectLoopInfoForBundle(cfg);
+
+        let bundle;
+        let safeName;
+        if (window.MX1ExpansionLoader?.buildMx1Bundle) {
+          const built = await window.MX1ExpansionLoader.buildMx1Bundle({
+            stylePkg,
+            audioEngine: this.audio,
+            title,
+            loopInfo,
+            creatorState: {
+              bankIndex: b,
+              bankName: cfg.name,
+              sectionBars,
+              otsSlots: cfg.otsSlots || cloneJson(OTS_BANKS[b]?.slots, []),
+              assignments,
+              slotAssets,
+              loadedFiles: this.loadedSf2AndSamples.slice()
+            }
+          });
+          bundle = built.bundle;
+          safeName = built.safeName;
+        } else {
+          safeName = String(title).toLowerCase().replace(/[^a-z0-9-_]+/gi, "_") || `bank_${b + 1}`;
+          bundle = { format: "mx1-bundle-v1", bundleVersion: 1, style: stylePkg, wavMappings: [], samples: {} };
+        }
+
+        if (bundle?.pack?.packId) {
+          cfg.activePackId = bundle.pack.packId;
+          if (this.sty) this.sty.activePackId = bundle.pack.packId;
+          this.audio?.wavRack?.setActivePack?.(bundle.pack.packId);
+          this._persistBankConfigs();
+        }
+
+        bundle.bankAssets = {
+          bankIndex: b,
+          bankName: cfg.name,
+          sectionBars,
+          otsSlots: cfg.otsSlots || cloneJson(OTS_BANKS[b]?.slots, []),
+          assignments,
+          slotAssets,
+          loadedFiles: Array.from(
+            new Set([
+              ...(this.loadedSf2AndSamples || []),
+              ...sf2Files.map((x) => x.fileName),
+              ...extraMedia.map((x) => x.fileName)
+            ])
+          ),
+          sf2Files,
+          extraMedia
+        };
+
+        if (window.MX1ExpansionLoader?.downloadMx1JsonFile) {
+          window.MX1ExpansionLoader.downloadMx1JsonFile(bundle, safeName);
+        } else {
+          downloadJsonFile(bundle, `${safeName}.mx1.json`);
+        }
+
+        this.lastOtsStatus = `Exportado ${safeName}.mx1.json (${bundle.pack?.sampleCount || 0} WAV, ${sf2Files.length} SF2${bundle.loopAsset ? ", Loop OK" : ""})`;
+        this.refreshAllUI();
+        return true;
+      } catch (err) {
+        this.lastOtsStatus = `Error al exportar: ${err?.message || err}`;
+        this.refreshAllUI();
+        return false;
+      }
+    }
+
+    _resolveSlotPartForFile(fileName, slotAssets = {}, assignments = {}, fallbackBank = 0) {
+      const target = String(fileName || "");
+      for (const [key, asset] of Object.entries(slotAssets || {})) {
+        if (asset?.fileName === target || asset?.name === target) {
+          const parts = key.split(":");
+          if (parts.length === 3) {
+            return {
+              bank: Math.max(0, Number(parts[0]) || fallbackBank),
+              slot: Math.max(0, Math.min(3, Number(parts[1]) || 0)),
+              part: ["r1", "r2", "left"].includes(parts[2]) ? parts[2] : "r1"
+            };
+          }
+        }
+      }
+      for (const [key, val] of Object.entries(assignments || {})) {
+        if (val === target) {
+          const parts = key.split(":");
+          if (parts.length === 3) {
+            return {
+              bank: Math.max(0, Number(parts[0]) || fallbackBank),
+              slot: Math.max(0, Math.min(3, Number(parts[1]) || 0)),
+              part: ["r1", "r2", "left"].includes(parts[2]) ? parts[2] : "r1"
+            };
+          }
+        }
+      }
+      return { bank: fallbackBank, slot: 0, part: "r1" };
+    }
+
+    async importStyleOrBackupFile(file, targetBankIdx = this.otsBankIndex, mode = "auto") {
+      if (!file) return false;
+      try {
+        this._ensureEngine();
+        const parsed = JSON.parse(await file.text());
+        const b = this._bankIdx(targetBankIdx);
+        const cfg = this._getOtsBankConfig(b);
+
+        const bankAssets = parsed?.bankAssets && typeof parsed.bankAssets === "object" ? parsed.bankAssets : null;
+        const isMx1 =
+          parsed?.format === "mx1-bundle-v1" ||
+          Boolean(parsed?.style || parsed?.styleData) ||
+          (parsed?.samples && typeof parsed.samples === "object" && Array.isArray(parsed?.wavMappings));
+
+        const incomingBars = this._extractSectionBars(
+          parsed?.style || parsed?.styleData || bankAssets || parsed?.creatorState
+        );
+
+        const applyStyleFn = async (stylePkg, title, packMeta = null) => {
+          const migrated =
+            typeof window.validateAndMigrateStyle === "function"
+              ? window.validateAndMigrateStyle(stylePkg)
+              : { ok: true, style: stylePkg };
+          const cleanStyle = migrated.ok && migrated.style ? migrated.style : stylePkg;
+          const packId =
+            packMeta?.packId ||
+            stylePkg?.meta?.activePackId ||
+            parsed?.pack?.packId ||
+            null;
+
+          const barsToApply = {
+            ...this._extractSectionBars(stylePkg),
+            ...incomingBars
+          };
+
+          if (cleanStyle) {
+            cleanStyle.meta = { ...(cleanStyle.meta || {}), activePackId: packId };
+            cleanStyle.arrangement = {
+              ...(cleanStyle.arrangement || {}),
+              sectionBars: barsToApply
+            };
+          }
+          this._applyStyleSnapshot(cleanStyle);
+          if (Object.keys(barsToApply).length && this.sty) {
+            this.sty.sectionBars = { ...(this.sty.sectionBars || {}), ...barsToApply };
+          }
+          if (title && this.sty && !cleanStyle?.meta?.styleName) {
+            this.sty.styleName = title;
+          }
+          if (this.sty) this.sty.activePackId = packId;
+          this.audio?.refreshStyle?.(this.sty);
+          cfg.activePackId = packId;
+          cfg.styleName = this.sty?.styleName || title || "MX1 Style";
+          cfg.styleData = this._snapshotCurrentStyle();
+          this._persistBankConfigs();
+          return true;
+        };
+
+        let restoredWav = 0;
+        let restoredLoop = false;
+        if (isMx1 && window.MX1ExpansionLoader?.installBundleToStorageAndRack) {
+          const res = await window.MX1ExpansionLoader.installBundleToStorageAndRack(parsed, file.name, this.audio, applyStyleFn);
+          if (!res?.ok) {
+            this.lastOtsStatus = "Error instalando bundle MX1.";
+            this.refreshAllUI();
+            return false;
+          }
+          restoredWav = Number(res.restoredWav || 0);
+          restoredLoop = await this._applyLoopAssetFromBundle(res.loopAsset || parsed.loopAsset || null, res.packRecord?.loopMeta || null);
+        } else {
+          this.audio?.wavRack?.clearMemoryRack?.({ keepMetaParams: false });
+          cfg.activePackId = null;
+          cfg.loopMeta = null;
+          if (this.sty) this.sty.activePackId = null;
+          const stylePkg = parsed?.style || parsed?.styleData || parsed;
+          await applyStyleFn(stylePkg, file.name.replace(/(\.mx1)?\.json$/i, ""), { packId: null });
+          if (parsed?.loopAsset) {
+            restoredLoop = await this._applyLoopAssetFromBundle(parsed.loopAsset, null);
+          }
+        }
+
+        const sf2List = [
+          ...(Array.isArray(bankAssets?.sf2Files) ? bankAssets.sf2Files : []),
+          ...(Array.isArray(bankAssets?.extraMedia) ? bankAssets.extraMedia : []),
+          ...(Array.isArray(parsed?.embeddedMedia) ? parsed.embeddedMedia : [])
+        ];
+
+        let restoredSf2 = 0;
+        if (mode !== "mx1" && (bankAssets || sf2List.length)) {
+          if (bankAssets?.bankName) {
+            cfg.name = String(bankAssets.bankName).trim();
+            if (OTS_BANKS[b]) OTS_BANKS[b].name = cfg.name;
+          }
+          if (Array.isArray(bankAssets?.otsSlots) && bankAssets.otsSlots.length) {
+            cfg.otsSlots = cloneJson(bankAssets.otsSlots, []);
+            if (OTS_BANKS[b]) OTS_BANKS[b].slots = cloneJson(bankAssets.otsSlots, []);
+          }
+
+          const slotAssetsSrc = bankAssets?.slotAssets || parsed?.creatorState?.slotAssets || {};
+          const assignmentsSrc = bankAssets?.assignments || parsed?.creatorState?.assignments || {};
+
+          for (const item of sf2List) {
+            const fname = item?.fileName || item?.name;
+            const b64 = item?.base64;
+            if (!fname || !b64) continue;
+            const buf = base64ToArrayBuffer(b64);
+            const mime = item.mime || item.mimeType || "application/octet-stream";
+            await this._saveMediaFileToIdb(b, fname, buf, mime);
+            if (!this.loadedSf2AndSamples.includes(fname)) this.loadedSf2AndSamples.push(fname);
+
+            const target = this._resolveSlotPartForFile(fname, slotAssetsSrc, assignmentsSrc, b);
+            const prog = target.part === "left" ? this.leftProgram : target.part === "r2" ? this.r2Program : this.r1Program;
+            const mediaFile = new File([buf], fname, { type: mime });
+
+            let ok = false;
+            if (typeof this.otsSamples?.loadFileForOts === "function") {
+              const r = await this.otsSamples.loadFileForOts(mediaFile, {
+                bank: target.bank,
+                slot: target.slot,
+                part: target.part,
+                program: prog
+              });
+              ok = Boolean(r?.ok);
+            }
+            if (!ok && typeof this.samples?.registerAssetForOtsPart === "function") {
+              const r = await this.samples.registerAssetForOtsPart(target.part, mediaFile, target.bank, prog, target.slot, this);
+              ok = Boolean(r?.ok);
+            }
+            if (ok) restoredSf2++;
+          }
+
+          if (assignmentsSrc && typeof assignmentsSrc === "object") Object.assign(this.customOtsAssignments, assignmentsSrc);
+          if (slotAssetsSrc && typeof slotAssetsSrc === "object") Object.assign(this.otsSlotAssets, slotAssetsSrc);
+          if (Array.isArray(bankAssets?.loadedFiles)) {
+            bankAssets.loadedFiles.forEach((f) => {
+              if (f && !this.loadedSf2AndSamples.includes(f)) this.loadedSf2AndSamples.push(f);
+            });
+          }
+
+          cfg.loadedFiles = this.loadedSf2AndSamples.slice();
+          cfg.assignments = this._sliceBankMap(this.customOtsAssignments, b);
+          cfg.slotAssets = this._sliceBankMap(this.otsSlotAssets, b);
+          this.otsBankIndex = this.activeOtsBank = b;
+          this._persistBankConfigs();
+        }
+
+        await this._restoreStylePackWavsIfNeeded(cfg.activePackId);
+        this._applyOtsSlot(this.otsSlotIndex, true);
+
+        const barsCur = this.sty?.sectionBars?.[this.sty?.currentSection || "MAIN A"] ?? 2;
+        this.lastOtsStatus =
+          mode === "mx1"
+            ? `Style MX1 cargado: "${cfg.styleName}" (${restoredWav} WAV, ${barsCur}B${restoredLoop ? ", Loop OK" : ""})`
+            : `Cargado "${cfg.styleName}" (${restoredWav} WAV, ${restoredSf2} SF2/media, ${barsCur}B${restoredLoop ? ", Loop OK" : ""})`;
+        this.refreshAllUI();
+        return true;
+      } catch (err) {
+        this.lastOtsStatus = `Error al importar: ${err?.message || err}`;
+        this.refreshAllUI();
+        return false;
+      }
+    }
+
+    _persistBankConfigs() {
+      try {
+        const lightweight = {};
+        Object.entries(this.otsBankConfigs || {}).forEach(([k, v]) => {
+          if (!v || typeof v !== "object") return;
+          lightweight[k] = {
+            bank: v.bank,
+            name: v.name,
+            styleId: v.styleId || null,
+            activePackId: v.activePackId || v.styleData?.meta?.activePackId || null,
+            loopMeta: v.loopMeta || null,
+            styleName: v.styleName,
+            styleData: cloneJson(v.styleData, null),
+            loadedFiles: Array.isArray(v.loadedFiles) ? v.loadedFiles.slice() : null,
+            otsSlots: cloneJson(v.otsSlots, null),
+            assignments: cloneJson(v.assignments, null),
+            slotAssets: cloneJson(v.slotAssets, null),
+            savedAt: v.savedAt || null
+          };
+        });
+        localStorage.setItem("psr_ots_bank_configs_v1", JSON.stringify(lightweight));
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    _loadPersistedBankConfigs() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem("psr_ots_bank_configs_v1") || "null");
+        if (!parsed || typeof parsed !== "object") return;
+        this.otsBankConfigs = parsed;
+        Object.entries(parsed).forEach(([idxStr, cfg]) => {
+          const idx = Number(idxStr);
+          if (Number.isFinite(idx) && OTS_BANKS[idx]) {
+            if (cfg?.name) OTS_BANKS[idx].name = cfg.name;
+            if (Array.isArray(cfg?.otsSlots) && cfg.otsSlots.length) {
+              OTS_BANKS[idx].slots = cloneJson(cfg.otsSlots, OTS_BANKS[idx].slots);
+            }
+          }
+          if (cfg?.assignments) Object.assign(this.customOtsAssignments, cfg.assignments);
+          if (cfg?.slotAssets) Object.assign(this.otsSlotAssets, cfg.slotAssets);
+          if (Array.isArray(cfg?.loadedFiles)) {
+            cfg.loadedFiles.forEach((f) => {
+              if (f && !this.loadedSf2AndSamples.includes(f)) this.loadedSf2AndSamples.push(f);
+            });
+          }
+        });
+      } catch (_) {}
+    }
+
+    // --- Init & Event Binding ---
+    _init() {
+      this._buildKeyboard61();
+      this._bindTopBar();
+      this._bindConsoleVolumeFader();
+      this._bindBankCrystalSwitch();
+      this._bindRightPanel();
+      this._bindArrangerDeck();
+      this._bindTabs();
+      this._bindEditorCloseHandlers();
+      this._bindJoystick();
+      this._initMIDI();
+      this._applyOtsSlot(0, false);
+
+      window.addEventListener("pagehide", () => {
+        this._persistBankConfigs();
+        try {
+          this.sty?.saveDraftToStorage?.();
+        } catch (_) {}
+      });
+
+      this.setMasterVolumeValue(this.masterVolumeValue);
+      this.refreshAllUI();
+      this._startLoop();
+
+      try {
+        navigator.storage?.persist?.().catch(() => {});
+      } catch (_) {}
+      void this._hydrateBankMediaFromIdb(this.otsBankIndex);
+    }
+
+    _bindConsoleVolumeFader() {
+      const stage = document.getElementById("masterVolStage");
+      if (!stage) return;
+      let dragging = false;
+      const setFromY = (y) => {
+        const r = stage.getBoundingClientRect();
+        this.setMasterVolumeValue((r.bottom - 10 - y) / Math.max(1, r.height - 20));
+      };
+      stage.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        dragging = true;
+        try {
+          stage.setPointerCapture(e.pointerId);
+        } catch (_) {}
+        setFromY(e.clientY);
+      });
+      stage.addEventListener("pointermove", (e) => {
+        if (dragging) setFromY(e.clientY);
+      });
+      const end = () => {
+        dragging = false;
+      };
+      stage.addEventListener("pointerup", end);
+      stage.addEventListener("pointercancel", end);
+      stage.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          this.setMasterVolumeValue(this.masterVolumeValue + (e.deltaY < 0 ? 0.04 : -0.04));
+        },
+        { passive: false }
+      );
+      stage.addEventListener("keydown", (e) => {
+        const d = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key];
+        if (d) {
+          e.preventDefault();
+          this.setMasterVolumeValue(this.masterVolumeValue + d);
+        }
+      });
+    }
+
+    _bindEditorCloseHandlers() {
+      document.addEventListener(
+        "click",
+        (e) => {
+          const el = e.target instanceof Element ? e.target : null;
+          const closeBtn = el?.closest(CLOSE_BTN_SELECTOR);
+          const container = el?.closest(EDITOR_SELECTORS);
+          if (!closeBtn || !container) return;
+          const meta = `${closeBtn.textContent || ""} ${closeBtn.getAttribute("aria-label") || ""} ${closeBtn.getAttribute("title") || ""}`.toLowerCase();
+          if (
+            closeBtn.matches("[data-close-editor],[data-close],.modal-close,.close-btn,.btn-close,.close,.editor-close") ||
+            /\b(×|✕|x|cerrar|close)\b/.test(meta.trim())
+          ) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.closeSampleEditorSafely();
+          }
+        },
+        true
+      );
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          this.closeSampleEditorSafely();
+          this.closeVerticalMixer();
+        }
+      });
+    }
+
+    _bindBankCrystalSwitch() {
+      document.getElementById("btnBankPrev")?.addEventListener("click", () => this.stepBank(-1));
+      document.getElementById("btnBankNext")?.addEventListener("click", () => this.stepBank(1));
+    }
+
+    // --- Sequencer & Style Playback ---
+    _getCurrentSectionTotalSteps() {
+      const sec = this.sty?.currentSection || "MAIN A";
+      const cfg = this._getOtsBankConfig(this.otsBankIndex);
+      const bars =
+        this.sty?.sectionBars?.[sec] ??
+        cfg?.styleData?.arrangement?.sectionBars?.[sec] ??
+        this.sty?.getSectionBars?.(sec) ??
+        2;
+      return Math.max(16, Math.max(1, Number(bars) || 2) * 16);
+    }
+
+    _startLoop() {
+      if (this._rafId) cancelAnimationFrame(this._rafId);
+      this._lastRafTime = performance.now();
+      const tick = (now) => {
+        const dt = Math.min(100, Math.max(0, now - this._lastRafTime));
+        this._lastRafTime = now;
+        this._advanceClock(dt);
+        this._rafId = requestAnimationFrame(tick);
+      };
+      this._rafId = requestAnimationFrame(tick);
+    }
+
+    _advanceClock(dtMs) {
+      if (!this.isPlaying) return;
+      const stepMs = (60 / (Number(this.sty?.tempo) || 120) / 4) * 1000;
+      this._stepAccumulatorMs += dtMs;
+      while (this._stepAccumulatorMs >= stepMs) {
+        this._stepAccumulatorMs -= stepMs;
+        const total = this._getCurrentSectionTotalSteps();
+        const cur = this.stepIndex % total;
+        this._playStep(cur);
+        this._updateBeatLeds(cur);
+        this.stepIndex = (cur + 1) % total;
+      }
+    }
+
+    _updateBeatLeds(stepIdx) {
+      const beat = Math.floor((stepIdx % 16) / 4);
+      document.querySelectorAll(".beat-leds .beat-dot").forEach((dot, i) => dot.classList.toggle("active", i === beat && stepIdx % 4 === 0));
+    }
+
+    _playStep(stepIdx) {
+      const secPatterns = this.sty?.patterns?.[this.sty.currentSection || "MAIN A"];
+      if (!secPatterns || !this.audio) return;
+      this.audio.ensureContext?.(true);
+
+      const muted = new Set((this.sty?.mutedChannels || []).map(Number));
+      const solo = new Set((this.sty?.soloChannels || []).map(Number));
+      const channels = (this.acmpEnabled ? MIXER_CHANNELS : [10, 9]).filter((ch) => {
+        if (muted.has(ch)) return false;
+        return solo.size > 0 ? solo.has(ch) : true;
+      });
+
+      for (const ch of channels) {
+        const events = secPatterns[ch]?.[stepIdx];
+        if (!Array.isArray(events) || !events.length) continue;
+        for (const raw of events) {
+          const ev = unpackStepEvent(raw);
+          this._triggerStyleChannelNote(ch, ev.note, ev.vel, ev.gateSteps);
+        }
+      }
+    }
+
+    _triggerStyleChannelNote(ch, rawNote, velocity = 92, gateSteps = 1) {
+      const channel = Number(ch);
+      const isDrum = channel === 10 || channel === 9;
+      const stepSec = 60 / (Number(this.sty?.tempo) || 120) / 4;
+      const fx = this._getChannelFx(channel);
+      if (fx.volume <= 0.005 || fx.mute) return;
+
+      const note = isDrum
+        ? Number(rawNote)
+        : this.sty?.resolvePatternNote?.(rawNote, channel, this.sty.currentChord || "C", this.transpose, 0) ?? Number(rawNote);
+      if (!Number.isFinite(note)) return;
+
+      const minGate = channel === 11 && !fx.cutTail ? Math.max(2.1, Number(gateSteps) || 2.2) : Number(gateSteps) || 1;
+      const effGate = fx.cutTail ? Math.min(Number(gateSteps) || 0.5, 0.5) : minGate;
+      const durSec = fx.cutTail ? Math.max(0.05, stepSec * 0.45) : Math.max(0.08, effGate * stepSec + fx.release * 0.45);
+      const bus = isDrum ? "drums" : channel === 11 ? "accompaniment" : "lead";
+      const prog = clampProg(this.sty?.channelPrograms?.[channel] ?? (channel === 11 ? 33 : 0));
+
+      if (typeof this.audio?.triggerChannelNote === "function") {
+        const ok = this.audio.triggerChannelNote({
+          channel,
+          note,
+          velocity: Number(velocity) || 92,
+          durSec,
+          prog,
+          bus,
+          preScaledVel: false
+        });
+        if (ok) return;
+      }
+
+      this.audio?.ensureContext?.();
+      if (isDrum && this.audio?.playDrum) this.audio.playDrum(note, velocity);
+      else this.audio?.playSynthInstrument?.(prog, note, isDrum ? Math.min(0.25, durSec) : durSec, velocity, bus, channel);
+    }
+
+    startPlayback(fromSync = false) {
+      this._ensureEngine();
+      this.audio?.unlockAudio?.();
+      this.audio?.ensureContext?.(true);
+      this.audio?.wavRack?.hydratePendingBuffers?.().catch(() => {});
+      void this._restoreStylePackWavsIfNeeded();
+      this.sty?.syncToAudioEngine?.(this.audio);
+      if (this.isPlaying && !fromSync) return;
+      this.isPlaying = true;
+      this.stepIndex = this._stepAccumulatorMs = 0;
+      this._lastRafTime = performance.now();
+      this.refreshAllUI();
+    }
+
+    stopPlayback() {
+      this.isPlaying = false;
+      this.stepIndex = this._stepAccumulatorMs = 0;
+      this.otsSamples?.stopAllVoices?.();
+      document.querySelectorAll(".beat-leds .beat-dot").forEach((d) => d.classList.remove("active"));
+      this.refreshAllUI();
+    }
+
+    toggleStartStop() {
+      this.isPlaying ? this.stopPlayback() : this.startPlayback(false);
+    }
+
+    triggerSection(sectionName) {
+      if (!SECTIONS.includes(sectionName) || !this.sty) return;
+      const isFillOrBreak = sectionName === "FILL A" || sectionName === "BREAK";
+      if (this.autoFillEnabled && this.isPlaying && !isFillOrBreak && sectionName !== this.sty.currentSection) {
+        this.sty.setSection?.("FILL A", this.audio);
+        this.stepIndex = 0;
+        this.refreshAllUI();
+        setTimeout(() => {
+          if (!this.isPlaying) return;
+          this.sty.setSection?.(sectionName, this.audio);
+          this.stepIndex = 0;
+          this.refreshAllUI();
+        }, Math.max(350, (60 / (Number(this.sty.tempo) || 120)) * 1000));
+        return;
+      }
+      this.sty.setSection?.(sectionName, this.audio);
+      this.stepIndex = 0;
+      this.refreshAllUI();
+    }
+
+    setChordSymbol(sym) {
+      if (!this.sty) return;
+      if (this.sty.setChord) this.sty.setChord(sym);
+      else this.sty.currentChord = sym || "C";
+      this.refreshAllUI();
+    }
+
+    _handleLeftChordZoneChange() {
+      if (!this.sty) return;
+      if (this.heldLeftNotes.size > 0) {
+        const detected = this.sty.detectChordFromNotes?.(Array.from(this.heldLeftNotes).sort((a, b) => a - b));
+        if (detected?.symbol) this.sty.setChord?.(detected.symbol);
+        if (this.syncStartEnabled && !this.isPlaying) this.startPlayback(true);
+        this.refreshAllUI();
+      } else if (this.syncStopEnabled && !this.leftHold && this.isPlaying) {
+        this.stopPlayback();
+      }
+    }
+
+    // --- Keyboard ---
+    _tryPlayOtsPart(part, note, velocity, durSec = 0.45) {
+      if (!this.otsSamples) return false;
+      const p = String(part || "r1").toLowerCase();
+      if (this.partMuted?.[p]) return false;
+      const vol = Number(this.partVolumes?.[p] ?? 1.0);
+      if (vol <= 0.005) return false;
+      const vel = Math.max(1, Math.min(127, Math.round((Number(velocity) || 100) * vol * Number(this.samplesMasterVol ?? 1.0))));
+      return this.otsSamples.playNote({
+        bank: this._bankIdx(this.activeOtsBank ?? this.otsBankIndex),
+        slot: Math.max(0, Number(this.activeOtsSlot ?? this.otsSlotIndex) || 0),
+        part: p,
+        note,
+        velocity: vel,
+        durSec,
+        pitchBend: this._currentPitchBend || 0,
+        modulation: this._currentModulation || 0
+      });
+    }
+
+    _playRightHandNote(midiNote, velocity = 100) {
+      const shifted = Math.max(21, Math.min(108, midiNote + this.transpose));
+      const parts = [
+        ...(this.partR1 ? [{ part: "r1", prog: this.r1Program, ch: 1, vel: velocity }] : []),
+        ...(this.partR2 ? [{ part: "r2", prog: this.r2Program, ch: 2, vel: Math.round(velocity * 0.78) }] : [])
+      ];
+      parts.forEach((p) => {
+        if (this._tryPlayOtsPart(p.part, shifted, p.vel, 0.45)) return;
+        this._getXgSynth()?.playNote?.(clampProg(p.prog), shifted, 0.45, p.vel, "lead") ||
+          this.audio?.playSynthInstrument?.(clampProg(p.prog), shifted, 0.45, p.vel, "lead", p.ch);
+      });
+    }
+
+    _playLeftHandNote(midiNote, velocity = 90) {
+      if (!this.partLeft) return;
+      const shifted = Math.max(21, Math.min(96, midiNote + this.transpose));
+      if (this._tryPlayOtsPart("left", shifted, velocity, 0.45)) return;
+      this._getXgSynth()?.playNote?.(clampProg(this.leftProgram), shifted, 0.45, velocity, "accompaniment") ||
+        this.audio?.playSynthInstrument?.(clampProg(this.leftProgram), shifted, 0.45, velocity, "accompaniment", 3);
+    }
+
+    onKeyDown(midiNote, velocity = 100) {
+      this.audio?.unlockAudio?.();
+      if (this.acmpEnabled && midiNote < this.splitPointNote) {
+        this.heldLeftNotes.add(midiNote);
+        this._playLeftHandNote(midiNote, velocity);
+        this._handleLeftChordZoneChange();
+      } else {
+        this.heldRightNotes.add(midiNote);
+        this._playRightHandNote(midiNote, velocity);
+      }
+      this.activeKeyElements.get(midiNote)?.classList.add("is-pressed");
+    }
+
+    onKeyUp(midiNote) {
+      this.heldLeftNotes.delete(midiNote);
+      this.heldRightNotes.delete(midiNote);
+      this.activeKeyElements.get(midiNote)?.classList.remove("is-pressed");
+      if (midiNote < this.splitPointNote) this._handleLeftChordZoneChange();
+    }
+
+    _buildKeyboard61() {
+      const container = document.getElementById("keyboard");
+      if (!container) return;
+      container.innerHTML = "";
+      this.activeKeyElements.clear();
+      const blackSemis = new Set([1, 3, 6, 8, 10]);
+      for (let n = 36; n <= 96; n++) {
+        const key = Object.assign(document.createElement("button"), {
+          type: "button",
+          className: `${blackSemis.has(n % 12) ? "key-black" : "key-white"}${n === this.splitPointNote ? " is-split" : ""}`
+        });
+        key.dataset.note = String(n);
+        key.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          try {
+            key.setPointerCapture(e.pointerId);
+          } catch (_) {}
+          this.onKeyDown(n, 100);
+        });
+        const release = (e) => {
+          e.preventDefault();
+          this.onKeyUp(n);
+        };
+        key.addEventListener("pointerup", release);
+        key.addEventListener("pointercancel", release);
+        container.appendChild(key);
+        this.activeKeyElements.set(n, key);
+      }
+    }
+
+    _bindTopBar() {
+      document.getElementById("btnStartStop")?.addEventListener("click", () => this.toggleStartStop());
+      const applyTempo = (val) => {
+        const bpm = Math.max(40, Math.min(280, Math.round(Number(val) || 120)));
+        if (this.sty) {
+          this.sty.tempo = bpm;
+          try {
+            this.sty.saveDraftToStorage?.();
+          } catch (_) {}
+        }
+        this.audio?.setTempo?.(bpm);
+        this.refreshAllUI();
+      };
+      const inputTempo = document.getElementById("inputTempo");
+      inputTempo?.addEventListener("change", () => applyTempo(inputTempo.value));
+      ["btnTempoDown", "btnTransportBpmDown"].forEach((id) =>
+        document.getElementById(id)?.addEventListener("click", () => applyTempo((this.sty?.tempo || 120) - 1))
+      );
+      ["btnTempoUp", "btnTransportBpmUp"].forEach((id) =>
+        document.getElementById(id)?.addEventListener("click", () => applyTempo((this.sty?.tempo || 120) + 1))
+      );
+
+      const shiftTrans = (d) => {
+        this.transpose = Math.max(-12, Math.min(12, this.transpose + d));
+        this.refreshAllUI();
+      };
+      document.getElementById("btnTransDown")?.addEventListener("click", () => shiftTrans(-1));
+      document.getElementById("btnTransUp")?.addEventListener("click", () => shiftTrans(1));
+      document.getElementById("masterVolume")?.addEventListener("input", (e) => this.setMasterVolumeValue(Number(e.target.value)));
+    }
+
+    _bindRightPanel() {
+      const bindToggle = (id, partKey, key) => {
+        document.getElementById(id)?.addEventListener("click", () => {
+          this[key] = !this[key];
+          if (this[key] && partKey) this.activePart = partKey;
+          this.refreshAllUI();
+        });
+      };
+      bindToggle("btnPartR1", "r1", "partR1");
+      bindToggle("btnPartR2", "r2", "partR2");
+      bindToggle("btnPartLeft", "left", "partLeft");
+      bindToggle("btnLeftHold", null, "leftHold");
+      bindToggle("btnHarmony", null, "harmonyEnabled");
+
+      document.querySelectorAll(".ots-big-btn[data-ots]").forEach((btn) => {
+        btn.addEventListener("click", () => this._applyOtsSlot(Number(btn.getAttribute("data-ots")) || 0, true));
+      });
+      document.querySelectorAll(".chord-btn[data-chord]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.setChordSymbol(btn.getAttribute("data-chord") || "C");
+          if (this.syncStartEnabled && !this.isPlaying) this.startPlayback(true);
+        });
+      });
+    }
+
+    _applyOtsSlot(slotIdx, updateUi = true) {
+      const bankCfg = this._getOtsBankConfig(this.otsBankIndex);
+      const slots = bankCfg.otsSlots?.length ? bankCfg.otsSlots : (OTS_BANKS[this.otsBankIndex] || OTS_BANKS[0]).slots;
+      const clamped = Math.max(0, Math.min(slots.length - 1, Number(slotIdx) || 0));
+      this.otsSlotIndex = this.activeOtsSlot = clamped;
+      this.activeOtsBank = this.otsBankIndex;
+
+      const slot = slots[clamped];
+      if (slot) {
+        this.r1Program = normalizeXgProgram(slot.r1Prog);
+        this.r2Program = normalizeXgProgram(slot.r2Prog);
+        this.leftProgram = normalizeXgProgram(slot.leftProg);
+        this.harmonyEnabled = Boolean(slot.harmony);
+      }
+      if (bankCfg.assignments) Object.assign(this.customOtsAssignments, bankCfg.assignments);
+      if (bankCfg.slotAssets) Object.assign(this.otsSlotAssets, bankCfg.slotAssets);
+      if (updateUi) this.refreshAllUI();
+    }
+
+    _bindArrangerDeck() {
+      const bindMode = (id, key) =>
+        document.getElementById(id)?.addEventListener("click", () => {
+          this[key] = !this[key];
+          this.refreshAllUI();
+        });
+      bindMode("btnAcmp", "acmpEnabled");
+      bindMode("btnAutoFill", "autoFillEnabled");
+      bindMode("btnSyncStart", "syncStartEnabled");
+      bindMode("btnSyncStop", "syncStopEnabled");
+
+      document.querySelectorAll(".style-sec[data-section]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sec = btn.getAttribute("data-section");
+          if (sec) this.triggerSection(sec);
+        });
+      });
+      document.getElementById("btnPadStop")?.addEventListener("click", () => {
+        this.stopPlayback();
+        this.heldLeftNotes.clear();
+        this.heldRightNotes.clear();
+        document.querySelectorAll(".keyboard-61 .is-pressed").forEach((el) => el.classList.remove("is-pressed"));
+      });
+    }
+
+    _bindTabs() {
+      document.querySelectorAll(".tft-tab[data-tab]").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const t = tab.getAttribute("data-tab") || "main";
+          this.activeTab = t;
+          if (t === "mixer") this.openVerticalMixer();
+          else {
+            const vmx = document.getElementById("psrVerticalMixerModal");
+            if (vmx) vmx.style.display = "none";
+          }
+          this.refreshAllUI();
+        });
+      });
+    }
+
+    _renderTabDrawer(lcdScreen) {
+      if (!lcdScreen) return;
+      this._ensureEngine();
+      const drawer =
+        document.getElementById("lcdTabDrawer") ||
+        (() => {
+          const d = document.createElement("div");
+          d.id = "lcdTabDrawer";
+          d.style.cssText =
+            "position:relative;z-index:3;background:rgba(4,16,30,0.97);border:1px solid #38bdf8;border-radius:8px;padding:8px;display:none;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;";
+          lcdScreen.appendChild(d);
+          return d;
+        })();
+
+      if (this.activeTab !== "mixer") {
+        const vmx = document.getElementById("psrVerticalMixerModal");
+        if (vmx) vmx.style.display = "none";
+      }
+      if (["main", "mixer"].includes(this.activeTab)) {
+        drawer.style.display = "none";
+        drawer.innerHTML = "";
+        return;
+      }
+
+      drawer.style.display = "flex";
+      const headerHtml = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(125,211,252,0.25);padding-bottom:4px;flex-shrink:0;">
+          <strong style="font-size:11px;color:#7dd3fc;">${escHtml(this.activeTab.toUpperCase())}</strong>
+          <button type="button" id="btnBackToMainTab" class="hw-btn small" style="padding:3px 8px;font-size:10px;">MAIN</button>
+        </div>`;
+      const otsPills = [0, 1, 2, 3]
+        .map(
+          (idx) =>
+            `<button type="button" data-sel-ots="${idx}" class="hw-btn small ${this.otsSlotIndex === idx ? "active" : ""}" style="padding:2px 5px;font-size:9px;">OTS ${idx + 1}</button>`
+        )
+        .join("");
+
+      if (this.activeTab === "sounds") {
+        const targetOtsLabel = `OTS ${this.otsSlotIndex + 1} (${this.activePart.toUpperCase()})`;
+        const allVoices = this._getFullSoundLibrary();
+        const voicesHtml = allVoices
+          .map(
+            (v) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;background:rgba(15,23,42,0.78);border:1px solid rgba(148,163,184,0.22);border-radius:5px;padding:3px 5px;font-size:10px;min-width:0;">
+                <button type="button" data-audition-prog="${v.prog}" style="background:none;border:none;color:#e2e8f0;text-align:left;cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:manipulation;">${v.prog} • ${escHtml(v.name)}</button>
+                <button type="button" data-assign-prog="${v.prog}" data-vname="${encodeURIComponent(v.name)}" class="hw-btn small" style="padding:2px 5px;font-size:9px;flex-shrink:0;touch-action:manipulation;">OTS ${this.otsSlotIndex + 1}</button>
+              </div>`
+          )
+          .join("");
+
+        drawer.innerHTML = `
+          ${headerHtml}
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10px;flex-shrink:0;">
+            <div style="display:flex;gap:4px;">
+              ${["r1", "r2", "left"]
+                .map((p) => `<button type="button" data-snd-part="${p}" class="hw-btn small ${this.activePart === p ? "active" : ""}">${p.toUpperCase()}</button>`)
+                .join("")}
+            </div>
+            <div style="display:flex;gap:3px;">${otsPills}</div>
+          </div>
+          <div style="font-size:10px;color:#7dd3fc;font-weight:600;flex-shrink:0;">LIBRERÍA (${allVoices.length}) → ${escHtml(targetOtsLabel)}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px;max-height:190px;overflow-y:auto;">${voicesHtml}</div>`;
+
+        drawer.querySelectorAll("[data-snd-part]").forEach((b) =>
+          b.addEventListener("click", () => {
+            this.activePart = b.dataset.sndPart;
+            this.refreshAllUI();
+          })
+        );
+        drawer.querySelectorAll("[data-sel-ots]").forEach((b) => b.addEventListener("click", () => this._applyOtsSlot(Number(b.dataset.selOts) || 0, true)));
+        drawer.querySelectorAll("[data-audition-prog]").forEach((b) =>
+          b.addEventListener("click", () => {
+            const prog = clampProg(b.dataset.auditionProg);
+            if (this.activePart === "left") {
+              this.leftProgram = prog;
+              this.partLeft = true;
+              this._playLeftHandNote(48, 95);
+            } else if (this.activePart === "r2") {
+              this.r2Program = prog;
+              this.partR2 = true;
+              this._playRightHandNote(60, 95);
+            } else {
+              this.r1Program = prog;
+              this.partR1 = true;
+              this._playRightHandNote(60, 100);
+            }
+            this.refreshAllUI();
+          })
+        );
+        drawer.querySelectorAll("[data-assign-prog]").forEach((b) =>
+          b.addEventListener("click", () => {
+            this.assignVoiceOrSampleToOts(this.otsSlotIndex, {
+              prog: clampProg(b.dataset.assignProg),
+              name: decodeURIComponent(b.dataset.vname || "")
+            });
+          })
+        );
+      } else if (this.activeTab === "files") {
+        const bankCfg = this._getOtsBankConfig(this.otsBankIndex);
+        const curStyleName = this.sty?.styleName || bankCfg.styleName || "New Style";
+        const loadedListHtml = this.loadedSf2AndSamples.length
+          ? this.loadedSf2AndSamples
+              .map(
+                (fname) => `
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;background:rgba(15,23,42,0.8);border:1px solid rgba(148,163,184,0.22);border-radius:5px;padding:3px 6px;font-size:10px;">
+                    <span style="color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${escHtml(fname)}</span>
+                    <button type="button" data-assign-file="${escHtml(fname)}" class="hw-btn small" style="padding:2px 5px;font-size:9px;">OTS ${this.otsSlotIndex + 1}</button>
+                    <button type="button" data-del-file="${escHtml(fname)}" class="hw-btn small" style="padding:2px 5px;font-size:9px;">✕</button>
+                  </div>`
+              )
+              .join("")
+          : `<div style="font-size:10px;color:#94a3b8;">Sin SF2/WAV cargados aún.</div>`;
+
+        drawer.innerHTML = `
+          ${headerHtml}
+          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:10px;">
+            <input type="text" id="inputRenameBank" value="${escHtml(bankCfg.name)}" placeholder="Nombre del bank" style="flex:1;min-width:95px;background:#081322;color:#f1f5f9;border:1px solid #38bdf8;border-radius:5px;padding:3px 6px;font-size:10px;" />
+            <button type="button" id="btnRenameBank" class="hw-btn small" style="padding:2px 6px;">Renombrar</button>
+            <button type="button" id="btnNewBlankStyle" class="hw-btn small" style="padding:2px 6px;">New Style</button>
+            <button type="button" id="btnOpenEditorInFiles" class="hw-btn small active" style="padding:2px 7px;">Sample Editor</button>
+          </div>
+          <div style="display:flex;gap:4px;align-items:center;font-size:10px;">
+            <span style="color:#7dd3fc;">OTS:</span>${otsPills}
+            <span style="margin-left:auto;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Style: ${escHtml(curStyleName)}</span>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" id="btnSaveBank" class="hw-btn small active" style="padding:2px 7px;">Guardar Bank</button>
+            <button type="button" id="btnExportBankFile" class="hw-btn small" style="padding:2px 7px;">Exportar Bank (.mx1.json)</button>
+            <button type="button" id="btnLoadOtsMedia" class="hw-btn small active" style="padding:2px 7px;" data-ots-load>Cargar SF2 / WAV</button>
+            <label class="hw-btn small" style="cursor:pointer;padding:2px 7px;">Cargar Respaldo<input type="file" id="inputLoadBankBackup" accept=".mx1.json,.otsbank.json,application/json,.json" style="display:none;" /></label>
+            <label class="hw-btn small" style="cursor:pointer;padding:2px 7px;">Cargar .mx1.json<input type="file" id="inputLoadMx1Only" accept=".mx1.json,application/json,.json" style="display:none;" /></label>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:3px;max-height:110px;overflow-y:auto;">${loadedListHtml}</div>
+          ${this.lastOtsStatus ? `<div style="font-size:10px;color:#4ade80;">${escHtml(this.lastOtsStatus)}</div>` : ""}`;
+
+        drawer.querySelector("#btnRenameBank")?.addEventListener("click", () =>
+          this.setOtsBankName(this.otsBankIndex, drawer.querySelector("#inputRenameBank")?.value || "")
+        );
+        drawer.querySelector("#btnNewBlankStyle")?.addEventListener("click", () => this.createNewBlankStyle("New Style"));
+        drawer.querySelector("#btnOpenEditorInFiles")?.addEventListener("click", () => this.openSampleEditor(this.activePart));
+        drawer.querySelectorAll("[data-sel-ots]").forEach((b) => b.addEventListener("click", () => this._applyOtsSlot(Number(b.dataset.selOts) || 0, true)));
+        drawer.querySelector("#btnSaveBank")?.addEventListener("click", () => this.saveBank(this.otsBankIndex));
+        drawer.querySelector("#btnExportBankFile")?.addEventListener("click", () => this.exportOtsBankBackup(this.otsBankIndex));
+        drawer.querySelector("#btnLoadOtsMedia")?.addEventListener("click", () => this._openOtsMediaPicker());
+        drawer.querySelector("#inputLoadBankBackup")?.addEventListener("change", async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) await this.importStyleOrBackupFile(f, this.otsBankIndex, "backup");
+        });
+        drawer.querySelector("#inputLoadMx1Only")?.addEventListener("change", async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) await this.importStyleOrBackupFile(f, this.otsBankIndex, "mx1");
+        });
+        drawer.querySelectorAll("[data-assign-file]").forEach((b) =>
+          b.addEventListener("click", () => {
+            const fname = b.dataset.assignFile;
+            if (fname) this.assignVoiceOrSampleToOts(this.otsSlotIndex, { id: fname, name: fname });
+          })
+        );
+        drawer.querySelectorAll("[data-del-file]").forEach((b) =>
+          b.addEventListener("click", () => {
+            const fname = b.dataset.delFile;
+            if (fname) this.deleteLoadedFileOrAsset(fname);
+          })
+        );
+      } else if (this.activeTab === "samples") {
+        const b = this._bankIdx(this.otsBankIndex);
+        const slotEntries = Array.from(this.otsSamples?.slots?.entries?.() || []);
+        const listHtml = slotEntries.length
+          ? slotEntries
+              .map(
+                ([k, entry]) =>
+                  `<div style="display:flex;justify-content:space-between;gap:6px;background:rgba(15,23,42,0.8);border:1px solid rgba(148,163,184,0.22);border-radius:5px;padding:4px 6px;font-size:10px;">
+                    <span><strong>${escHtml(k)}</strong>: ${escHtml(entry?.fileName || "Sample")}</span>
+                    <span style="color:#7dd3fc;">${escHtml(entry?.format || "")}</span>
+                  </div>`
+              )
+              .join("")
+          : `<div style="font-size:10px;color:#94a3b8;">No hay slots cargados en OtsSamplesEngine (Bank ${b + 1}).</div>`;
+
+        drawer.innerHTML = `
+          ${headerHtml}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btnSamplesLoad" class="hw-btn small active">Cargar SF2 / WAV</button>
+            <button type="button" id="btnSamplesEdit" class="hw-btn small">Abrir Sample Editor</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;max-height:160px;overflow-y:auto;">${listHtml}</div>`;
+        drawer.querySelector("#btnSamplesLoad")?.addEventListener("click", () => this._openOtsMediaPicker());
+        drawer.querySelector("#btnSamplesEdit")?.addEventListener("click", () => this.openSampleEditor(this.activePart));
+      } else if (this.activeTab === "latency") {
+        const sr = this.audio?.ctx?.sampleRate ? `${this.audio.ctx.sampleRate} Hz` : "Auto";
+        drawer.innerHTML = `
+          ${headerHtml}
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#bae6fd;">
+            <span>BUFFER HINT: <strong id="lblLatHint">${this.latencyHintMs} ms</strong></span>
+            <input type="range" id="latSlider" min="4" max="64" step="2" value="${this.latencyHintMs}" style="width:120px;touch-action:none;" />
+          </div>
+          <div style="font-size:10px;color:#7dd3fc;">Audio SR: ${sr} • Split MIDI: ${this.splitPointNote}</div>`;
+        drawer.querySelector("#latSlider")?.addEventListener("input", (e) => {
+          this.latencyHintMs = Number(e.target.value) || 12;
+          const lbl = drawer.querySelector("#lblLatHint");
+          if (lbl) lbl.textContent = `${this.latencyHintMs} ms`;
+        });
+      }
+
+      drawer.querySelector("#btnBackToMainTab")?.addEventListener("click", () => {
+        this.activeTab = "main";
+        this.refreshAllUI();
+      });
+    }
+
+    _applyKeyboardPitchMod(pitchSemis = null, modDepth = null) {
+      if (pitchSemis !== null) {
+        const pb = Math.max(-2, Math.min(2, Number(pitchSemis) || 0));
+        this._currentPitchBend = pb;
+        this.otsSamples?.setPitchBend?.(pb);
+        this._getXgSynth()?.setPitchBend?.(pb);
+        this.audio?.setPitchBend?.(0);
+      }
+      if (modDepth !== null) {
+        const mod = Math.max(0, Math.min(1, Number(modDepth) || 0));
+        this._currentModulation = mod;
+        this.otsSamples?.setModulation?.(mod);
+        this._getXgSynth()?.setModulation?.(mod);
+        this.audio?.setModulation?.(0);
+      }
+    }
+
+    _bindJoystick() {
+      const pad = document.getElementById("joystickPad");
+      const stick = document.getElementById("joystickStick");
+      if (!pad || !stick) return;
+      let dragging = false;
+      const update = (x, y) => {
+        const r = pad.getBoundingClientRect();
+        const nx = Math.max(-1, Math.min(1, ((x - r.left) / r.width) * 2 - 1));
+        const ny = Math.max(-1, Math.min(1, ((y - r.top) / r.height) * 2 - 1));
+        stick.style.transform = `translate(${nx * 20}px, ${ny * 20}px)`;
+        this._applyKeyboardPitchMod(nx * 2, Math.max(0, -ny));
+      };
+      const reset = () => {
+        dragging = false;
+        stick.style.transform = "translate(0px, 0px)";
+        this._applyKeyboardPitchMod(0, 0);
+      };
+      pad.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        try {
+          pad.setPointerCapture(e.pointerId);
+        } catch (_) {}
+        update(e.clientX, e.clientY);
+      });
+      pad.addEventListener("pointermove", (e) => {
+        if (dragging) update(e.clientX, e.clientY);
+      });
+      pad.addEventListener("pointerup", reset);
+      pad.addEventListener("pointercancel", reset);
+    }
+
+    _initMIDI() {
+      if (!navigator.requestMIDIAccess) return;
+      navigator
+        .requestMIDIAccess()
+        .then((access) => {
+          this._midiAccess = access;
+          const attach = () => access.inputs.forEach((input) => (input.onmidimessage = (m) => this._handleMidiMessage(m.data)));
+          attach();
+          access.onstatechange = attach;
+        })
+        .catch(() => {});
+    }
+
+    _handleMidiMessage(data) {
+      if (!data || data.length < 2) return;
+      const status = data[0] & 0xf0;
+      const d1 = data[1];
+      const d2 = data[2] || 0;
+      if (status === 0x90 && d2 > 0) this.onKeyDown(d1, d2);
+      else if (status === 0x80 || (status === 0x90 && d2 === 0)) this.onKeyUp(d1);
+      else if (status === 0xe0) this._applyKeyboardPitchMod((((d2 << 7) + d1 - 8192) / 8192) * 2, null);
+      else if (status === 0xb0 && d1 === 1) this._applyKeyboardPitchMod(null, d2 / 127);
+    }
+
+    _getOtsSlotSummary(slotIdx) {
+      const bank = this._bankIdx(this.activeOtsBank ?? this.otsBankIndex);
+      const part = this.activePart || (this.partR1 ? "r1" : this.partLeft ? "left" : "r1");
+      const key = `${bank}:${slotIdx}:${part}`;
+      const engineEntry = this.otsSamples?.slots?.get?.(key);
+      const slotProg = (OTS_BANKS[this.otsBankIndex] || OTS_BANKS[0])?.slots?.[slotIdx]?.r1Prog;
+      return (
+        engineEntry?.fileName ||
+        this.customOtsAssignments[key] ||
+        this.otsSlotAssets[key]?.name ||
+        (slotProg != null ? getVoiceName(slotProg) : null) ||
+        "Vacío"
+      );
+    }
+
+    refreshAllUI() {
+      const styleName = this.sty?.styleName || "New Style";
+      const section = this.sty?.currentSection || "MAIN A";
+      const bars = Math.max(1, Number(this.sty?.sectionBars?.[section] ?? this.sty?.getSectionBars?.(section) ?? 2) || 2);
+      const chord = this.sty?.currentChord || "C";
+      const tempo = Number(this.sty?.tempo) || 120;
+      const timeSig = this.sty?.timeSignature || "4/4";
+      const transText = this.transpose > 0 ? `+${this.transpose}` : String(this.transpose);
+
+      const setText = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = v;
+      };
+      setText("lcdStyleName", styleName);
+      setText("lcdSectionBadge", `${section} (${bars}B)`);
+      setText("chordDisplay", chord);
+      setText("transportBpmLcd", String(tempo));
+      setText("transposeText", transText);
+      setText("lcdMetaTempo", `${tempo} BPM • ${timeSig}`);
+      setText("lcdMetaAcmp", `ACMP: ${this.acmpEnabled ? "ON" : "OFF"}`);
+      setText("lcdMetaTrans", `TR: ${transText}`);
+
+      const elTempo = document.getElementById("inputTempo");
+      if (elTempo && document.activeElement !== elTempo) elTempo.value = String(tempo);
+
+      const elBtnStart = document.getElementById("btnStartStop");
+      if (elBtnStart) {
+        elBtnStart.classList.toggle("active", this.isPlaying);
+        elBtnStart.textContent = this.isPlaying ? "STOP" : "START / STOP";
+      }
+      const elRun = document.getElementById("lcdRunState");
+      if (elRun) {
+        elRun.textContent = this.isPlaying ? "PLAYING" : "STOP";
+        elRun.classList.toggle("playing", this.isPlaying);
+      }
+
+      this._syncConsoleVolumeUI(this.masterVolumeValue);
+
+      const bankCfg = this._getOtsBankConfig(this.otsBankIndex);
+      const bankDisplay = bankCfg.name || OTS_BANKS[this.otsBankIndex]?.name || `Bank ${this.otsBankIndex + 1}`;
+      setText("lcdBankNameDisplay", bankDisplay);
+      setText("bankSelectorCaption", bankDisplay);
+
+      const elOtsGrid = document.getElementById("lcdOtsSamplesGrid");
+      if (elOtsGrid) {
+        elOtsGrid.innerHTML = [0, 1, 2, 3]
+          .map((i) => `<div class="lcd-ots-item"><strong>OTS ${i + 1}:</strong> ${escHtml(this._getOtsSlotSummary(i))}</div>`)
+          .join("");
+      }
+
+      document.querySelectorAll(".ots-big-btn[data-ots]").forEach((b) => b.classList.toggle("active", Number(b.dataset.ots) === this.otsSlotIndex));
+      document.querySelectorAll(".style-sec[data-section]").forEach((b) => b.classList.toggle("active", b.dataset.section === section));
+      const rootOnly = chord.replace(/[^A-G#b]/g, "").slice(0, 2);
+      document.querySelectorAll(".chord-btn[data-chord]").forEach((b) =>
+        b.classList.toggle("active", b.dataset.chord === chord || b.dataset.chord === rootOnly)
+      );
+
+      const states = {
+        btnPartR1: this.partR1 && !this.partMuted?.r1,
+        btnPartR2: this.partR2 && !this.partMuted?.r2,
+        btnPartLeft: this.partLeft && !this.partMuted?.left,
+        btnLeftHold: this.leftHold,
+        btnHarmony: this.harmonyEnabled,
+        btnAcmp: this.acmpEnabled,
+        btnAutoFill: this.autoFillEnabled,
+        btnSyncStart: this.syncStartEnabled,
+        btnSyncStop: this.syncStopEnabled
+      };
+      Object.entries(states).forEach(([id, flag]) => document.getElementById(id)?.classList.toggle("active", Boolean(flag)));
+      document.querySelectorAll(".tft-tab[data-tab]").forEach((t) => t.classList.toggle("active", t.dataset.tab === this.activeTab));
+
+      this._renderTabDrawer(document.getElementById("lcdScreen"));
+    }
+  }
+
+  window.PSRWorkstationApp = PSRWorkstationApp;
+  const mountPsrApp = () => {
+    window.psrApp ??= new PSRWorkstationApp();
+  };
+  if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", mountPsrApp, { once: true });
+  else mountPsrApp();
+})();
