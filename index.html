@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#080b10" />
+  <title>EHG MX1 • Arranger • Keyboard • Sampler</title>
+  <style>
+    :root {
+      --bg-panel: #101622;
+      --bg-lcd: #07192e;
+      --border: rgba(148, 163, 184, 0.28);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --led-green: #22c55e;
+      --led-off: #273344;
+      --psr-accent: #38bdf8;
+      --psr-led-green: #22c55e;
+      --psr-led-off: #273344;
+      --psr-border: rgba(148, 163, 184, 0.32);
+      --psr-surface-top: #2b3a50;
+      --psr-surface-mid: #192434;
+      --psr-surface-bot: #101724;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #141c2c 0%, #070a10 70%);
+      color: var(--text-main);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px;
+      max-width: 980px;
+      width: 100%;
+      margin-inline: auto;
+    }
+
+    .hw-card {
+      background: linear-gradient(180deg, #161f2e 0%, #0c121c 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 24px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hw-btn {
+      background: linear-gradient(180deg, #2b3b52 0%, #182334 60%, #101724 100%);
+      color: var(--text-main);
+      border: 1px solid var(--psr-border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      user-select: none;
+      touch-action: manipulation;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 0 #070b12, 0 7px 14px rgba(0, 0, 0, 0.55);
+      transition: transform 0.06s ease, box-shadow 0.08s ease;
+    }
+
+    .hw-btn:active {
+      transform: translateY(3px);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.65), 0 1px 0 #070b12;
+    }
+
+    .hw-btn.small {
+      padding: 8px 10px;
+      font-size: 11px;
+    }
+
+    /* Fila superior: Banner EHG MX1 + TRANS vertical + VOL vertical */
+    .header-console-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) 86px 96px;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .banner-box {
+      position: relative;
+      border-radius: 13px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: linear-gradient(135deg, #1b2436 0%, #0b111c 55%, #16263b 100%);
+      min-height: 122px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 12px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 16px rgba(0, 0, 0, 0.55);
+    }
+
+    .banner-leds {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 22% 38%, rgba(56, 189, 248, 0.28), transparent 42%),
+        radial-gradient(circle at 78% 35%, rgba(249, 115, 22, 0.24), transparent 40%),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 2px, transparent 2px 10px);
+      pointer-events: none;
+    }
+
+    .banner-title {
+      position: relative;
+      font-size: 26px;
+      font-weight: 950;
+      letter-spacing: 0.06em;
+      line-height: 1;
+      color: #f8fafc;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+    }
+
+    .banner-title span {
+      color: #38bdf8;
+    }
+
+    .banner-sub {
+      position: relative;
+      margin-top: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #cbd5e1;
+      text-transform: uppercase;
+    }
+
+    .trans-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: linear-gradient(180deg, #131b29 0%, #090e17 100%);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 8px 6px;
+    }
+
+    .stack-label {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: #cbd5e1;
+      text-transform: uppercase;
+    }
+
+    .trans-pill-readout {
+      width: 100%;
+      height: 36px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: #041222;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      font-weight: 900;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .trans-pill-readout::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+
+    .vol-console-unit {
+      --vol-pct: 85%;
+      --vol-color: #22c55e;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      height: 100%;
+      min-height: 122px;
+      padding: 8px 6px;
+      border-radius: 13px;
+      background: linear-gradient(180deg, #131b29 0%, #090e17 100%);
+      border: 1px solid var(--border);
+    }
+
+    .vol-top-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 0 2px;
+    }
+
+    .vol-console-pct {
+      color: var(--vol-color);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .vol-console-stage {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 74px;
+      touch-action: none;
+      cursor: ns-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      outline: none;
+    }
+
+    .vol-console-plate {
+      position: relative;
+      width: 14px;
+      height: 100%;
+      border-radius: 999px;
+      background: #05080d;
+      border: 1px solid #334155;
+      overflow: hidden;
+    }
+
+    .vol-console-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: var(--vol-pct);
+      background: linear-gradient(180deg, var(--vol-color), #0284c7);
+    }
+
+    .vol-console-cap {
+      position: absolute;
+      left: 50%;
+      bottom: calc(var(--vol-pct) - 9px);
+      transform: translateX(-50%);
+      width: 56px;
+      height: 18px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, #64748b 0%, #334155 55%, #0f172a 100%);
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.7);
+      pointer-events: none;
+    }
+
+    /* Pestañas superiores e inferiores estilo hardware */
+    .tft-tabs-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .tft-tab.active {
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      border-color: #86efac;
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 0 #052e16, 0 0 14px rgba(34, 197, 94, 0.45);
+    }
+
+    .tft-tab.crimson:not(.active) {
+      background: linear-gradient(180deg, #4c141c 0%, #2b0b12 65%, #18060a 100%);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: #fecaca;
+    }
+
+    /* Pantalla LCD */
+    .lcd-bezel {
+      background: #050911;
+      border: 1.5px solid rgba(148, 163, 184, 0.32);
+      border-radius: 15px;
+      padding: 6px;
+    }
+
+    .lcd-screen {
+      position: relative;
+      min-height: 226px;
+      border-radius: 11px;
+      padding: 12px;
+      background: radial-gradient(circle at 50% 0%, #0d3666 0%, var(--bg-lcd) 75%);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .lcd-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .lcd-style-name {
+      font-size: 20px;
+      font-weight: 900;
+      color: #f8fafc;
+      line-height: 1.1;
+    }
+
+    .lcd-section-badge {
+      margin-top: 4px;
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 7px;
+      background: rgba(14, 165, 233, 0.24);
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      color: #bae6fd;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .lcd-right-readout {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lcd-stop-pill {
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #cbd5e1;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .lcd-stop-pill.playing {
+      background: rgba(22, 163, 74, 0.35);
+      border-color: #4ade80;
+      color: #bbf7d0;
+    }
+
+    .lcd-chord-value {
+      font-size: 26px;
+      font-weight: 950;
+      color: #4ade80;
+      line-height: 1;
+    }
+
+    .lcd-bank-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: rgba(7, 32, 61, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-size: 11px;
+    }
+
+    .lcd-bank-strip span {
+      color: #7dd3fc;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+    }
+
+    .lcd-bank-strip strong {
+      color: #f8fafc;
+      font-size: 13px;
+    }
+
+    .lcd-ots-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .lcd-ots-item {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(3, 15, 30, 0.72);
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      font-size: 11px;
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lcd-beat-leds {
+      display: flex;
+      gap: 8px;
+      padding: 2px 2px;
+    }
+
+    .beat-leds .beat-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(125, 211, 252, 0.55);
+    }
+
+    .beat-leds .beat-dot.active {
+      background: #4ade80;
+      box-shadow: 0 0 10px #4ade80;
+    }
+
+    .lcd-footer-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #bae6fd;
+      font-variant-numeric: tabular-nums;
+      border-top: 1px solid rgba(125, 211, 252, 0.18);
+      padding-top: 6px;
+    }
+
+    /* Selector de banco [- | BANK SELECTOR | +] */
+    .bank-selector-row {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr) 64px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .bank-selector-display {
+      height: 54px;
+      border-radius: 12px;
+      background: #060b14;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 10px;
+    }
+
+    .bank-selector-display .cap {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: #7dd3fc;
+    }
+
+    .bank-selector-display .val {
+      font-size: 15px;
+      font-weight: 900;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    /* Parts row */
+    .parts-row-5 {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .parts-row-5 .hw-btn.active {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+      border-color: #93c5fd;
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #0b1736, 0 0 12px rgba(59, 130, 246, 0.5);
+    }
+
+    /* Mode row encima de START/STOP */
+    .mode-row-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .mode-row-4 .hw-btn.active {
+      background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+      border-color: #93c5fd;
+      color: #fff;
+    }
+
+    /* Secciones en 2 columnas */
+    .style-sec-2col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .style-sec.active {
+      background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+      border-color: #bae6fd;
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 0 #082f49, 0 0 14px rgba(14, 165, 233, 0.45);
+    }
+
+    /* Teclado 61 teclas */
+    .keyboard-61 {
+      position: relative;
+      height: 152px;
+      display: flex;
+      background: #05070b;
+      border-radius: 10px;
+      padding: 4px;
+      overflow-x: auto;
+      user-select: none;
+    }
+
+    .key-white {
+      flex: 1 0 28px;
+      height: 100%;
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      border: 1px solid #94a3b8;
+      border-radius: 0 0 6px 6px;
+      cursor: pointer;
+      padding: 0;
+      touch-action: none;
+    }
+
+    .key-white.is-split {
+      border-bottom: 4px solid #38bdf8;
+    }
+
+    .key-white.is-pressed {
+      background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 100%);
+    }
+
+    .key-black {
+      flex: 0 0 0;
+      width: 0;
+      height: 62%;
+      position: relative;
+      z-index: 2;
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .key-black::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -10px;
+      width: 20px;
+      height: 100%;
+      background: linear-gradient(180deg, #334155 0%, #0f172a 70%, #020617 100%);
+      border: 1px solid #020617;
+      border-radius: 0 0 5px 5px;
+    }
+
+    .key-black.is-pressed::after {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+    }
+
+    .joystick-box {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .joystick-ring {
+      position: relative;
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #0b1322 0%, #16243b 78%, #070c14 100%);
+      border: 2px solid rgba(56, 189, 248, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #joystickStick {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+      border: 2px solid #e0f2fe;
+      pointer-events: none;
+      transition: transform 0.04s linear;
+    }
+
+    .joystick-caption {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: #94a3b8;
+    }
+
+    .sr-only-input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+      width: 1px;
+      height: 1px;
+    }
+  </style>
+  <link rel="stylesheet" href="psr-workstation.css?v=4" />
+</head>
+<body>
+  <!-- 1. Cabecera: Banner EHG MX1 + TRANS vertical + VOL vertical -->
+  <section class="hw-card header-console-grid" aria-label="Consola superior">
+    <div class="banner-box">
+      <div class="banner-leds"></div>
+      <div class="banner-title">EHG <span>MX1</span></div>
+      <div class="banner-sub">Arranger • Keyboard • Sampler</div>
+    </div>
+
+    <div class="trans-stack">
+      <span class="stack-label">TRANS</span>
+      <button type="button" id="btnTransUp" class="hw-btn small" style="width:100%;" aria-label="Subir transposición">+</button>
+      <div class="trans-pill-readout"><span id="transposeText">0</span></div>
+      <button type="button" id="btnTransDown" class="hw-btn small" style="width:100%;" aria-label="Bajar transposición">-</button>
+    </div>
+
+    <div id="volConsoleUnit" class="vol-console-unit">
+      <div class="vol-top-row">
+        <span class="stack-label">VOL</span>
+        <span id="masterVolPct" class="vol-console-pct">85%</span>
+      </div>
+      <div
+        id="masterVolStage"
+        class="vol-console-stage"
+        role="slider"
+        tabindex="0"
+        aria-label="Master Volume"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="85"
+      >
+        <div class="vol-console-plate">
+          <div class="vol-console-fill"></div>
+        </div>
+        <div class="vol-console-cap"></div>
+      </div>
+      <input type="range" id="masterVolume" min="0" max="1" step="0.01" value="0.85" class="sr-only-input" />
+    </div>
+  </section>
+
+  <!-- 2. Pestañas superiores + LCD + Pestañas inferiores + Selector de banco -->
+  <section class="hw-card" aria-label="Pantalla LCD y bancos">
+    <nav class="tft-tabs-3" aria-label="Pantallas principales">
+      <button type="button" class="hw-btn small tft-tab active" data-tab="main">MAIN</button>
+      <button type="button" class="hw-btn small tft-tab crimson" data-tab="mixer">MIXER</button>
+      <button type="button" class="hw-btn small tft-tab crimson" data-tab="sounds">SOUNDS</button>
+    </nav>
+
+    <div class="lcd-bezel">
+      <div id="lcdScreen" class="lcd-screen">
+        <div class="lcd-header-row">
+          <div>
+            <div id="lcdStyleName" class="lcd-style-name">New Style</div>
+            <div id="lcdSectionBadge" class="lcd-section-badge">MAIN A (2B)</div>
+          </div>
+          <div class="lcd-right-readout">
+            <span id="lcdRunState" class="lcd-stop-pill">STOP</span>
+            <span id="chordDisplay" class="lcd-chord-value">C</span>
+          </div>
+        </div>
+
+        <div class="lcd-bank-strip">
+          <span>BANK EN USO</span>
+          <strong id="lcdBankNameDisplay">Bank 1</strong>
+        </div>
+
+        <div id="lcdOtsSamplesGrid" class="lcd-ots-list"></div>
+
+        <div class="beat-leds" aria-label="Indicador de compás">
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+        </div>
+
+        <div class="lcd-footer-meta">
+          <span id="lcdMetaTempo">120 BPM • 4/4</span>
+          <span id="lcdMetaAcmp">ACMP: ON</span>
+          <span id="lcdMetaTrans">TR: 0</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="tft-tabs-3" aria-label="Utilidades LCD">
+      <button type="button" class="hw-btn small tft-tab crimson" data-tab="files">FILES</button>
+      <button type="button" class="hw-btn small tft-tab crimson" data-tab="latency">LATENCY</button>
+      <button type="button" class="hw-btn small tft-tab crimson" data-tab="samples">SAMPLES</button>
+    </nav>
+
+    <div class="bank-selector-row">
+      <button type="button" id="btnBankPrev" class="hw-btn" aria-label="Banco anterior">-</button>
+      <div class="bank-selector-display">
+        <span class="cap">BANK SELECTOR</span>
+        <span id="bankSelectorCaption" class="val">Bank 1</span>
+      </div>
+      <button type="button" id="btnBankNext" class="hw-btn" aria-label="Banco siguiente">+</button>
+    </div>
+  </section>
+
+  <!-- 3. Parts, OTS 3D con LEDs, ACMP/SYNC, START/STOP + LCD BPM, Secciones -->
+  <section class="hw-card" aria-label="Controles de arreglo y OTS">
+    <div class="parts-row-5">
+      <button type="button" id="btnPartR1" class="hw-btn small active">R1</button>
+      <button type="button" id="btnPartR2" class="hw-btn small">R2</button>
+      <button type="button" id="btnPartLeft" class="hw-btn small active">LEFT</button>
+      <button type="button" id="btnLeftHold" class="hw-btn small">HOLD</button>
+      <button type="button" id="btnHarmony" class="hw-btn small">HARMONY</button>
+    </div>
+
+    <div class="ots-grid-3d">
+      <button type="button" class="ots-big-btn active" data-ots="0">OTS 1</button>
+      <button type="button" class="ots-big-btn" data-ots="1">OTS 2</button>
+      <button type="button" class="ots-big-btn" data-ots="2">OTS 3</button>
+      <button type="button" class="ots-big-btn" data-ots="3">OTS 4</button>
+    </div>
+
+    <div class="mode-row-4">
+      <button type="button" id="btnAcmp" class="hw-btn small active">ACMP</button>
+      <button type="button" id="btnAutoFill" class="hw-btn small active">AUTO FILL</button>
+      <button type="button" id="btnSyncStart" class="hw-btn small active">SYNC START</button>
+      <button type="button" id="btnSyncStop" class="hw-btn small">SYNC STOP</button>
+    </div>
+
+    <div class="transport-bpm-line">
+      <button type="button" id="btnStartStop" class="start-stop-3d">START / STOP</button>
+      <div class="bpm-inline-controls">
+        <button type="button" id="btnTempoDown" class="bpm-step-3d" aria-label="Bajar BPM">-</button>
+        <div class="bpm-lcd-box">
+          <span class="bpm-lcd-caption">BPM</span>
+          <span id="transportBpmLcd" class="bpm-lcd-num">120</span>
+        </div>
+        <button type="button" id="btnTempoUp" class="bpm-step-3d" aria-label="Subir BPM">+</button>
+      </div>
+      <input type="number" id="inputTempo" min="40" max="280" value="120" class="sr-only-input" />
+    </div>
+
+    <div class="style-sec-2col">
+      <button type="button" class="hw-btn style-sec" data-section="INTRO A">INTRO A</button>
+      <button type="button" class="hw-btn style-sec active" data-section="MAIN A">MAIN A</button>
+      <button type="button" class="hw-btn style-sec" data-section="MAIN B">MAIN B</button>
+      <button type="button" class="hw-btn style-sec" data-section="FILL A">FILL A</button>
+      <button type="button" class="hw-btn style-sec" data-section="BREAK">BREAK</button>
+      <button type="button" class="hw-btn style-sec" data-section="ENDING A">ENDING A</button>
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button type="button" id="btnTransportBpmDown" class="hw-btn small">BPM -</button>
+      <button type="button" id="btnTransportBpmUp" class="hw-btn small">BPM +</button>
+      <button type="button" id="btnPadStop" class="hw-btn small">STOP ALL</button>
+    </div>
+  </section>
+
+  <!-- 4. Fila inferior: PITCH/MOD + C D E / F G A B + Teclado 61 teclas -->
+  <section class="hw-card" aria-label="Acordes y teclado">
+    <div class="lower-pad-row">
+      <div id="joystickPad" class="joystick-box" aria-label="Pitch and Modulation Joystick">
+        <div class="joystick-ring">
+          <div id="joystickStick"></div>
+        </div>
+        <span class="joystick-caption">PITCH / MOD</span>
+      </div>
+
+      <div class="note-pads-stack">
+        <div class="note-row-cde">
+          <button type="button" class="chord-btn active" data-chord="C">C</button>
+          <button type="button" class="chord-btn" data-chord="D">D</button>
+          <button type="button" class="chord-btn" data-chord="E">E</button>
+        </div>
+        <div class="note-row-fgab">
+          <button type="button" class="chord-btn" data-chord="F">F</button>
+          <button type="button" class="chord-btn" data-chord="G">G</button>
+          <button type="button" class="chord-btn" data-chord="A">A</button>
+          <button type="button" class="chord-btn" data-chord="B">B</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="keyboard" class="keyboard-61" aria-label="61-Key Workstation Keyboard"></div>
+  </section>
+
+  <script src="js/style-validator.js"></script>
+  <script src="js/sty-engine.js"></script>
+  <script src="js/mx1-wav-rack.js"></script>
+  <script src="js/mx1-expansion-loader.js"></script>
+  <script src="js/audio-engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
