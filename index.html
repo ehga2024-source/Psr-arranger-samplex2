@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EHG MX1 • Arranger • Keyboard • Sampler</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    :root {
+      --bg-panel: #121722;
+      --bg-card: #1a2232;
+      --bg-lcd: #07192e;
+      --border: #2b3a55;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #2563eb;
+      --active-green: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #080b10;
+      color: var(--text-main);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px;
+    }
+
+    .hw-btn {
+      background: linear-gradient(180deg, #2b3b52 0%, #192434 65%, #111827 100%);
+      color: var(--text-main);
+      border: 1px solid #3f5373;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 3px 0 #070b12, 0 5px 10px rgba(0, 0, 0, 0.45);
+      transition: transform 0.06s ease, box-shadow 0.08s ease, border-color 0.12s ease;
+    }
+
+    .hw-btn:hover { border-color: var(--accent); }
+    .hw-btn:active { transform: translateY(2px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65), 0 1px 0 #070b12; }
+    .hw-btn.small { padding: 6px 10px; font-size: 11px; }
+
+    .hw-btn.active {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 65%, #172554 100%);
+      border-color: #93c5fd;
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 0 #091124, 0 0 12px rgba(59, 130, 246, 0.4);
+    }
+
+    .hw-btn.led-blue.active { background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%); border-color: #7dd3fc; }
+    .hw-btn.led-red.active { background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%); border-color: #fca5a5; }
+
+    .top-bar {
+      --ctrl-height: 114px;
+      background: linear-gradient(180deg, #161f30 0%, #0e1420 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 10px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand-recuadro {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: var(--ctrl-height);
+      min-width: 0;
+      padding: 4px;
+      border-radius: 10px;
+      background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.14), transparent 72%), #070c14;
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 3px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand-logo-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      border-radius: 7px;
+      display: block;
+    }
+
+    .brand-fallback {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      font-weight: 900;
+      letter-spacing: 2.2px;
+      color: #e0f2fe;
+      font-size: 18px;
+      text-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+    }
+
+    .trans-vertical-unit,
+    .vol-console-unit {
+      width: 78px;
+      height: var(--ctrl-height);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #151f30 0%, #0b111c 100%);
+      border: 1px solid var(--border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 2px 6px rgba(0, 0, 0, 0.55);
+      user-select: none;
+    }
+
+    .trans-v-title,
+    .vol-console-label {
+      font-size: 8px;
+      font-weight: 900;
+      letter-spacing: 0.9px;
+      color: var(--text-muted);
+      line-height: 1;
+    }
+
+    .trans-v-btn {
+      width: 100%;
+      height: 28px;
+      padding: 0;
+      border-radius: 7px;
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1;
+      color: #f8fafc;
+      background: linear-gradient(180deg, #32445e 0%, #1a2538 60%, #101724 100%);
+      border: 1px solid #4d6487;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 0 #070b12, 0 4px 7px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .trans-v-btn:active { transform: translateY(2px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7), 0 1px 0 #070b12; }
+
+    .trans-v-lcd {
+      width: 100%;
+      height: 30px;
+      padding: 0 4px;
+      border-radius: 6px;
+      background: linear-gradient(180deg, #021221 0%, #062540 55%, #031526 100%);
+      border: 1px solid #38bdf8;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.9), 0 0 9px rgba(56, 189, 248, 0.28);
+      color: #e0f2fe;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      text-shadow: 0 0 8px rgba(125, 211, 252, 0.8);
+    }
+
+    .trans-led-pip {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 7px #38bdf8;
+      flex: 0 0 6px;
+    }
+
+    .vol-console-unit { --vol-pct: 85%; --vol-color: #22c55e; }
+    .vol-console-header { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 4px; line-height: 1; }
+    .vol-console-readout { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 9px; font-weight: 900; color: #f8fafc; }
+
+    .vol-fader-stage {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      margin: 4px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: ns-resize;
+      touch-action: none;
+    }
+
+    .vol-fader-ticks-left,
+    .vol-fader-ticks-right {
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      width: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .vol-fader-ticks-left { left: 6px; align-items: flex-start; }
+    .vol-fader-ticks-right { right: 6px; align-items: flex-end; }
+    .vol-tick { width: 5px; height: 1.5px; background: rgba(148, 163, 184, 0.45); border-radius: 1px; }
+    .vol-tick.major { width: 8px; background: rgba(125, 211, 252, 0.75); }
+
+    .vol-fader-slot {
+      position: relative;
+      width: 10px;
+      height: calc(100% - 8px);
+      border-radius: 999px;
+      background: linear-gradient(90deg, #03060a 0%, #0d1420 55%, #05080d 100%);
+      border: 1px solid #2b3c54;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.95);
+    }
+
+    .vol-fader-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: var(--vol-pct);
+      border-radius: 999px;
+      background: linear-gradient(180deg, #38bdf8 0%, var(--vol-color) 100%);
+      box-shadow: 0 0 8px var(--vol-color);
+      pointer-events: none;
+    }
+
+    .vol-fader-cap {
+      position: absolute;
+      left: 50%;
+      bottom: calc(var(--vol-pct) - 10px);
+      transform: translateX(-50%);
+      width: 34px;
+      height: 20px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #4b5d78 0%, #273447 45%, #161f2d 55%, #37465c 100%);
+      border: 1px solid #94a3b8;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 6px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      pointer-events: none;
+    }
+
+    .vol-fader-cap-line { width: 22px; height: 1.5px; background: #e2e8f0; border-radius: 1px; }
+    .vol-fader-cap-line.accent { background: var(--vol-color); box-shadow: 0 0 5px var(--vol-color); }
+    .vol-native-input { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; }
+
+    .main-console { display: grid; grid-template-columns: 150px minmax(0, 1fr) 210px; gap: 10px; align-items: stretch; }
+
+    .panel-box {
+      background: linear-gradient(180deg, #1b2434 0%, #111722 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 6px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .panel-title { font-size: 10px; font-weight: 800; letter-spacing: 0.8px; color: var(--text-muted); text-transform: uppercase; }
+    .left-bank-col { justify-content: space-between; align-items: center; }
+
+    .bank-crystal-switch {
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 8px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #1c293d 0%, #0d1420 55%, #080d15 100%);
+      border: 1px solid #3c5273;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 18px rgba(56, 189, 248, 0.08), 0 8px 18px rgba(0, 0, 0, 0.6);
+    }
+
+    .bank-crystal-header { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .bank-crystal-kicker { font-size: 9px; font-weight: 900; letter-spacing: 1.4px; color: #7dd3fc; text-transform: uppercase; }
+    .bank-crystal-caption {
+      width: 100%;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: rgba(2, 12, 24, 0.65);
+      border: 1px solid rgba(125, 211, 252, 0.22);
+    }
+
+    .bank-crystal-btn {
+      position: relative;
+      width: 100%;
+      height: 58px;
+      border-radius: 12px;
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      background: linear-gradient(180deg, rgba(186, 230, 253, 0.34) 0%, rgba(14, 165, 233, 0.22) 48%, rgba(3, 105, 161, 0.35) 100%);
+      box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.45), inset 0 -4px 10px rgba(2, 132, 199, 0.45), 0 4px 0 #071324, 0 8px 16px rgba(0, 0, 0, 0.55);
+      color: #f0f9ff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      overflow: hidden;
+      transition: transform 0.06s ease, box-shadow 0.08s ease, border-color 0.12s ease;
+    }
+
+    .bank-crystal-btn::before {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 8%;
+      right: 8%;
+      height: 42%;
+      border-radius: 9px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.04));
+      pointer-events: none;
+    }
+
+    .bank-crystal-btn:hover { border-color: #bae6fd; box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.6), 0 4px 0 #071324, 0 0 16px rgba(56, 189, 248, 0.45); }
+    .bank-crystal-btn:active { transform: translateY(3px); box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.65), 0 1px 0 #071324; }
+    .bank-crystal-arrow { font-size: 18px; line-height: 1; font-weight: 900; text-shadow: 0 0 10px rgba(186, 230, 253, 0.9); }
+    .bank-crystal-sub { font-size: 8px; font-weight: 900; letter-spacing: 1.2px; opacity: 0.9; }
+
+    .bank-crystal-core {
+      width: 100%;
+      padding: 10px 6px;
+      border-radius: 12px;
+      background: radial-gradient(circle at 50% 25%, rgba(56, 189, 248, 0.28), rgba(2, 16, 33, 0.96) 72%);
+      border: 1px solid #38bdf8;
+      box-shadow: inset 0 0 14px rgba(56, 189, 248, 0.35), 0 0 14px rgba(56, 189, 248, 0.22);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .bank-crystal-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1;
+      color: #e0f2fe;
+      text-shadow: 0 0 14px rgba(56, 189, 248, 0.95);
+    }
+
+    .bank-crystal-tag { font-size: 8px; font-weight: 800; letter-spacing: 1.2px; color: #7dd3fc; }
+
+    .center-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .tft-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .tft-tab.active { background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%); border-color: #bae6fd; color: #fff; }
+
+    .lcd-screen {
+      position: relative;
+      background: radial-gradient(circle at 50% 20%, #0e3a63 0%, var(--bg-lcd) 72%);
+      border: 2px solid #2b4c72;
+      border-radius: 12px;
+      padding: 12px;
+      min-height: 225px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+
+    .lcd-top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .lcd-style-name { font-size: 20px; font-weight: 800; color: #e0f2fe; letter-spacing: 0.4px; }
+    .lcd-badges { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .lcd-badge { background: rgba(14, 165, 233, 0.22); border: 1px solid rgba(125, 211, 252, 0.45); color: #bae6fd; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700; }
+    .lcd-badge.playing { background: rgba(34, 197, 94, 0.25); border-color: #4ade80; color: #dcfce7; }
+
+    .lcd-center-chord { text-align: center; padding: 4px 0; }
+    .chord-display { font-size: 44px; font-weight: 900; color: #ffffff; letter-spacing: 1px; text-shadow: 0 0 18px rgba(56, 189, 248, 0.55); line-height: 1.05; }
+    .lcd-sub-meta { display: flex; justify-content: center; gap: 14px; font-size: 12px; color: #93c5fd; margin-top: 4px; flex-wrap: wrap; }
+
+    .lcd-ots-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .lcd-ots-item { background: rgba(2, 12, 27, 0.55); border: 1px solid rgba(125, 211, 252, 0.25); border-radius: 7px; padding: 5px 8px; font-size: 11px; color: #dbeafe; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lcd-ots-item strong { color: #7dd3fc; }
+
+    .transport-strip {
+      background: linear-gradient(180deg, #182232 0%, #101722 100%);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .transport-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .bpm-box { display: inline-flex; align-items: center; gap: 6px; background: #090d14; border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
+    .bpm-lcd { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 800; color: #38bdf8; min-width: 42px; text-align: center; }
+
+    .beat-leds { display: inline-flex; gap: 5px; align-items: center; padding: 0 4px; }
+    .beat-dot { width: 10px; height: 10px; border-radius: 50%; background: #1e293b; border: 1px solid #475569; }
+    .beat-dot.active { background: var(--active-green); box-shadow: 0 0 10px var(--active-green); border-color: #bbf7d0; }
+
+    .right-ots-col { gap: 10px; }
+    .parts-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .ots-big-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+    .ots-big-btn { min-height: 46px; font-size: 13px; }
+    .chord-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .chord-btn { padding: 7px 4px; font-size: 11px; }
+
+    .arranger-deck {
+      background: linear-gradient(180deg, #192231 0%, #111722 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .deck-modes { display: flex; flex-direction: column; gap: 6px; }
+    .style-sections-wrap { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+    .style-sec { min-height: 44px; font-size: 11px; }
+    .deck-right { display: flex; flex-direction: column; gap: 6px; min-width: 110px; }
+
+    .keyboard-dock {
+      background: linear-gradient(180deg, #151c28 0%, #0c1017 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: 84px minmax(0, 1fr);
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .joystick-box {
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .joystick-pad { position: relative; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle, #1e293b 0%, #090d14 75%); border: 2px solid #334155; display: flex; align-items: center; justify-content: center; }
+    .joystick-stick { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #60a5fa, #1d4ed8); border: 2px solid #dbeafe; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6); transform: translate(0px, 0px); transition: transform 0.05s linear; pointer-events: none; }
+
+    .keyboard-scroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+    .keyboard-61 { position: relative; height: 168px; width: 1260px; user-select: none; touch-action: none; background: #05070b; border-radius: 8px; overflow: hidden; }
+    .key-white { position: relative; float: left; width: 30px; height: 168px; background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 88%, #cbd5e1 100%); border: 1px solid #0f172a; border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; cursor: pointer; z-index: 1; }
+    .key-white.is-pressed { background: linear-gradient(180deg, #bae6fd 0%, #7dd3fc 100%); }
+    .key-white.is-split { box-shadow: inset 0 -6px 0 #f59e0b; }
+
+    .key-black {
+      position: relative;
+      float: left;
+      width: 20px;
+      height: 104px;
+      margin-left: -10px;
+      margin-right: -10px;
+      background: linear-gradient(180deg, #334155 0%, #0f172a 70%, #020617 100%);
+      border: 1px solid #020617;
+      border-bottom-left-radius: 5px;
+      border-bottom-right-radius: 5px;
+      cursor: pointer;
+      z-index: 2;
+    }
+
+    .key-black.is-pressed { background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%); }
+
+    @media (max-width: 1024px) {
+      .main-console { grid-template-columns: 128px minmax(0, 1fr); }
+      .right-ots-col { grid-column: 1 / -1; }
+      .ots-big-grid { grid-template-columns: repeat(4, 1fr); }
+      .chord-grid { grid-template-columns: repeat(6, 1fr); }
+    }
+
+    @media (max-width: 760px) {
+      .top-bar { --ctrl-height: 92px; grid-template-columns: minmax(0, 1fr) 66px 66px; gap: 6px; padding: 6px 8px; }
+      .trans-vertical-unit, .vol-console-unit { width: 66px; padding: 4px; }
+      .trans-v-btn { height: 22px; font-size: 13px; }
+      .trans-v-lcd { height: 24px; font-size: 11px; }
+      .vol-fader-cap { width: 28px; height: 16px; }
+      .main-console { grid-template-columns: 108px minmax(0, 1fr); gap: 8px; }
+      .bank-crystal-switch { min-height: 186px; padding: 8px 6px; gap: 6px; }
+      .bank-crystal-btn { height: 46px; }
+      .bank-crystal-num { font-size: 24px; }
+      .tft-tabs { grid-template-columns: repeat(3, 1fr); }
+      .arranger-deck { grid-template-columns: 1fr; }
+      .style-sections-wrap { grid-template-columns: repeat(3, 1fr); }
+      .keyboard-dock { grid-template-columns: 1fr; }
+      .joystick-box { flex-direction: row; justify-content: flex-start; gap: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="brand-recuadro" aria-label="EHG MX1">
+      <img
+        src="./assets/ehg-mx1-logo.png"
+        alt="EHG MX1"
+        class="brand-logo-img"
+        onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='flex';"
+      />
+      <div class="brand-fallback">EHG MX1</div>
+    </div>
+
+    <div class="trans-vertical-unit" aria-label="Transpose">
+      <span class="trans-v-title">TRANSPOSE</span>
+      <button type="button" id="btnTransUp" class="trans-v-btn" title="Transpose +1" aria-label="Transpose +1">+</button>
+      <div class="trans-v-lcd" title="Transpose">
+        <span class="trans-led-pip"></span>
+        <span id="transposeText">0</span>
+      </div>
+      <button type="button" id="btnTransDown" class="trans-v-btn" title="Transpose -1" aria-label="Transpose -1">−</button>
+    </div>
+
+    <div class="vol-console-unit" id="volConsoleUnit" aria-label="Master Volume">
+      <div class="vol-console-header">
+        <span class="vol-console-label">VOL</span>
+        <span class="vol-console-readout" id="masterVolPct">85%</span>
+      </div>
+      <div class="vol-fader-stage" id="masterVolStage" role="slider" tabindex="0" aria-label="Master Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="85">
+        <div class="vol-fader-ticks-left" aria-hidden="true">
+          <span class="vol-tick major"></span><span class="vol-tick"></span><span class="vol-tick major"></span><span class="vol-tick"></span><span class="vol-tick major"></span>
+        </div>
+        <div class="vol-fader-slot">
+          <div class="vol-fader-fill"></div>
+          <div class="vol-fader-cap">
+            <span class="vol-fader-cap-line"></span>
+            <span class="vol-fader-cap-line accent"></span>
+            <span class="vol-fader-cap-line"></span>
+          </div>
+        </div>
+        <div class="vol-fader-ticks-right" aria-hidden="true">
+          <span class="vol-tick major"></span><span class="vol-tick"></span><span class="vol-tick major"></span><span class="vol-tick"></span><span class="vol-tick major"></span>
+        </div>
+      </div>
+      <input type="range" id="masterVolume" class="vol-native-input" min="0" max="1" step="0.01" value="0.85" tabindex="-1" aria-hidden="true" />
+    </div>
+  </header>
+
+  <section class="main-console">
+    <aside class="panel-box left-bank-col">
+      <div class="bank-crystal-switch" role="group" aria-label="Selector de Banco">
+        <div class="bank-crystal-header">
+          <span class="bank-crystal-kicker">BANK</span>
+          <span class="bank-crystal-caption" id="bankSelectorCaption">Bank 1</span>
+        </div>
+        <button type="button" id="btnBankPrev" class="bank-crystal-btn" title="Banco anterior" aria-label="Banco anterior">
+          <span class="bank-crystal-arrow">▲</span>
+          <span class="bank-crystal-sub">PREV</span>
+        </button>
+        <div class="bank-crystal-core" aria-live="polite">
+          <span class="bank-crystal-num" id="lcdBankNameDisplay">1</span>
+          <span class="bank-crystal-tag">ACTIVE</span>
+        </div>
+        <button type="button" id="btnBankNext" class="bank-crystal-btn" title="Banco siguiente" aria-label="Banco siguiente">
+          <span class="bank-crystal-sub">NEXT</span>
+          <span class="bank-crystal-arrow">▼</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="center-col">
+      <nav class="tft-tabs" aria-label="Pantallas LCD">
+        <button type="button" class="hw-btn small tft-tab active" data-tab="main">MAIN</button>
+        <button type="button" class="hw-btn small tft-tab" data-tab="mixer">MIXER</button>
+        <button type="button" class="hw-btn small tft-tab" data-tab="sounds">SOUNDS</button>
+        <button type="button" class="hw-btn small tft-tab" data-tab="files">FILES</button>
+        <button type="button" class="hw-btn small tft-tab" data-tab="samples">SAMPLES</button>
+      </nav>
+
+      <div class="lcd-screen" id="lcdScreen">
+        <div class="lcd-top-row">
+          <div>
+            <div class="lcd-style-name" id="lcdStyleName">New Style</div>
+          </div>
+          <div class="lcd-badges">
+            <span class="lcd-badge" id="lcdSectionBadge">MAIN A (2B)</span>
+            <span class="lcd-badge" id="lcdRunState">STOP</span>
+          </div>
+        </div>
+
+        <div class="lcd-center-chord">
+          <div class="chord-display" id="chordDisplay">C</div>
+          <div class="lcd-sub-meta">
+            <span id="lcdMetaTempo">120 BPM • 4/4</span>
+            <span id="lcdMetaAcmp">ACMP: ON</span>
+            <span id="lcdMetaTrans">TR: 0</span>
+          </div>
+        </div>
+
+        <div class="lcd-ots-grid" id="lcdOtsSamplesGrid">
+          <div class="lcd-ots-item"><strong>OTS 1:</strong> Vacío</div>
+          <div class="lcd-ots-item"><strong>OTS 2:</strong> Vacío</div>
+          <div class="lcd-ots-item"><strong>OTS 3:</strong> Vacío</div>
+          <div class="lcd-ots-item"><strong>OTS 4:</strong> Vacío</div>
+        </div>
+      </div>
+
+      <div class="transport-strip">
+        <div class="transport-group">
+          <button type="button" id="btnStartStop" class="hw-btn led-blue">START / STOP</button>
+          <div class="bpm-box">
+            <button type="button" id="btnTransportBpmDown" class="hw-btn small" aria-label="Bajar BPM">−</button>
+            <span class="bpm-lcd" id="transportBpmLcd">120</span>
+            <button type="button" id="btnTransportBpmUp" class="hw-btn small" aria-label="Subir BPM">+</button>
+            <input type="number" id="inputTempo" min="40" max="280" value="120" style="display:none;" aria-hidden="true" />
+          </div>
+        </div>
+
+        <div class="transport-group">
+          <div class="beat-leds" aria-hidden="true">
+            <span class="beat-dot"></span>
+            <span class="beat-dot"></span>
+            <span class="beat-dot"></span>
+            <span class="beat-dot"></span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="panel-box right-ots-col">
+      <div class="panel-title">Parts & OTS</div>
+      <div class="parts-row">
+        <button type="button" id="btnPartR1" class="hw-btn small active">R1</button>
+        <button type="button" id="btnPartR2" class="hw-btn small">R2</button>
+        <button type="button" id="btnPartLeft" class="hw-btn small active">LEFT</button>
+      </div>
+      <div class="parts-row">
+        <button type="button" id="btnLeftHold" class="hw-btn small">HOLD</button>
+        <button type="button" id="btnHarmony" class="hw-btn small">HARM</button>
+        <button type="button" id="btnPadStop" class="hw-btn small led-red">STOP</button>
+      </div>
+
+      <div class="ots-big-grid">
+        <button type="button" class="hw-btn ots-big-btn active" data-ots="0">OTS 1</button>
+        <button type="button" class="hw-btn ots-big-btn" data-ots="1">OTS 2</button>
+        <button type="button" class="hw-btn ots-big-btn" data-ots="2">OTS 3</button>
+        <button type="button" class="hw-btn ots-big-btn" data-ots="3">OTS 4</button>
+      </div>
+
+      <div class="panel-title">Chords</div>
+      <div class="chord-grid">
+        <button type="button" class="hw-btn chord-btn active" data-chord="C">C</button>
+        <button type="button" class="hw-btn chord-btn" data-chord="Dm">Dm</button>
+        <button type="button" class="hw-btn chord-btn" data-chord="Em">Em</button>
+        <button type="button" class="hw-btn chord-btn" data-chord="F">F</button>
+        <button type="button" class="hw-btn chord-btn" data-chord="G">G</button>
+        <button type="button" class="hw-btn chord-btn" data-chord="Am">Am</button>
+        <button type="button" class="hw-btn chord-btn" data-chord="Bb">Bb</button>
+        <button type="button" class="hw-btn chord-btn" data-chord="G7">G7</button>
+      </div>
+    </aside>
+  </section>
+
+  <section class="arranger-deck">
+    <div class="deck-modes">
+      <button type="button" id="btnAcmp" class="hw-btn small active">ACMP</button>
+      <button type="button" id="btnAutoFill" class="hw-btn small active">AUTO FILL</button>
+    </div>
+
+    <div class="style-sections-wrap">
+      <button type="button" class="hw-btn style-sec" data-section="INTRO A">INTRO A</button>
+      <button type="button" class="hw-btn style-sec active" data-section="MAIN A">MAIN A</button>
+      <button type="button" class="hw-btn style-sec" data-section="MAIN B">MAIN B</button>
+      <button type="button" class="hw-btn style-sec" data-section="FILL A">FILL A</button>
+      <button type="button" class="hw-btn style-sec" data-section="BREAK">BREAK</button>
+      <button type="button" class="hw-btn style-sec" data-section="ENDING A">ENDING A</button>
+    </div>
+
+    <div class="deck-modes deck-right">
+      <button type="button" id="btnSyncStart" class="hw-btn small active">SYNC START</button>
+      <button type="button" id="btnSyncStop" class="hw-btn small">SYNC STOP</button>
+    </div>
+  </section>
+
+  <section class="keyboard-dock">
+    <div class="joystick-box">
+      <div class="joystick-pad" id="joystickPad" title="Pitch Bend / Modulation">
+        <div class="joystick-stick" id="joystickStick"></div>
+      </div>
+      <span class="panel-title">PB / MOD</span>
+    </div>
+    <div class="keyboard-scroll">
+      <div class="keyboard-61" id="keyboard"></div>
+    </div>
+  </section>
+
+  <script src="js/style-validator.js"></script>
+  <script src="js/sty-engine.js"></script>
+  <script src="js/mx1-wav-rack.js"></script>
+  <script src="js/sf2-rack.js"></script>
+  <script src="js/mx1-expansion-loader.js"></script>
+  <script src="js/audio-engine.js"></script>
+  <script src="js/sample-support.js"></script>
+  <script src="js/ots-samples-engine.js"></script>
+  <script src="js/sample-editor.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
