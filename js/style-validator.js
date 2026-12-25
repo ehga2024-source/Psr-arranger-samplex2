@@ -1,0 +1,233 @@
+/* Ruta: js/style-validator.js */
+(function () {
+  "use strict";
+
+  const MX1_SECTIONS = ["INTRO A", "MAIN A", "MAIN B", "FILL A", "BREAK", "ENDING A"];
+  const MX1_CHANNELS = [10, 9, 11, 12, 13, 14, 15, 16];
+  const MX1_SF2_CHANNELS = [11, 12, 13, 14, 15, 16];
+
+  const DEFAULT_SECTION_BARS = Object.freeze({
+    "INTRO A": 2,
+    "MAIN A": 2,
+    "MAIN B": 2,
+    "FILL A": 1,
+    "BREAK": 1,
+    "ENDING A": 2
+  });
+
+  const DEFAULT_PROGRAMS = Object.freeze({
+    10: 0, 9: 0, 11: 33, 12: 27, 13: 21, 14: 0, 15: 56, 16: 65
+  });
+
+  function clampNum(v, min, max, fallback) {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  }
+
+  function normalizeStepEvent(raw) {
+    if (raw && typeof raw === "object") {
+      const note = Number(raw.note);
+      if (!Number.isFinite(note)) return null;
+      return {
+        note: clampNum(Math.round(note), 0, 127, 60),
+        vel: clampNum(Math.round(Number(raw.vel ?? raw.velocity ?? 100)), 1, 127, 100),
+        gateSteps: clampNum(Number(raw.gateSteps ?? raw.gate ?? 1), 0.25, 32, 1)
+      };
+    }
+    const note = Number(raw);
+    if (!Number.isFinite(note)) return null;
+    return { note: clampNum(Math.round(note), 0, 127, 60), vel: 100, gateSteps: 1 };
+  }
+
+  function normalizePatterns(rawPatterns, sectionBars) {
+    const src = rawPatterns && typeof rawPatterns === "object" ? rawPatterns : {};
+    const out = {};
+
+    MX1_SECTIONS.forEach((sec) => {
+      const bars = clampNum(sectionBars[sec], 1, 8, DEFAULT_SECTION_BARS[sec]);
+      const totalSteps = bars * 16;
+      const srcSec = src[sec] && typeof src[sec] === "object" ? src[sec] : {};
+      const secObj = {};
+
+      MX1_CHANNELS.forEach((ch) => {
+        const rawArr = Array.isArray(srcSec[ch] ?? srcSec[String(ch)])
+          ? (srcSec[ch] ?? srcSec[String(ch)])
+          : [];
+        secObj[ch] = Array.from({ length: totalSteps }, (_, idx) => {
+          const cell = rawArr[idx];
+          if (!Array.isArray(cell)) return [];
+          return cell.map(normalizeStepEvent).filter(Boolean);
+        });
+      });
+
+      out[sec] = secObj;
+    });
+
+    return out;
+  }
+
+  function normalizeChannelMap(rawMap, fallbackFn) {
+    const src = rawMap && typeof rawMap === "object" ? rawMap : {};
+    const out = {};
+    MX1_CHANNELS.forEach((ch) => {
+      const val = src[ch] !== undefined ? src[ch] : src[String(ch)];
+      out[ch] = fallbackFn(ch, val);
+    });
+    return out;
+  }
+
+  function normalizeSf2Map(rawMap) {
+    const src = rawMap && typeof rawMap === "object" ? rawMap : {};
+    const out = {};
+    MX1_SF2_CHANNELS.forEach((ch) => {
+      const raw = src[ch] !== undefined ? src[ch] : src[String(ch)];
+      if (!raw || typeof raw !== "object") {
+        out[ch] = null;
+        return;
+      }
+      const name = String(raw.name || "").trim();
+      if (!name && !raw.hash) {
+        out[ch] = null;
+        return;
+      }
+      out[ch] = {
+        name: name || `ch${ch}.sf2`,
+        mime: raw.mime ? String(raw.mime) : "application/x-soundfont",
+        hash: raw.hash ? String(raw.hash) : null,
+        size: clampNum(raw.size, 0, Number.MAX_SAFE_INTEGER, 0),
+        scope: raw.scope ? String(raw.scope) : null,
+        loadedAt: typeof raw.loadedAt === "string" ? raw.loadedAt : null
+      };
+    });
+    return out;
+  }
+
+  function validateAndMigrateStyle(data) {
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { ok: false, error: "El estilo debe ser un objeto JSON válido." };
+    }
+
+    const rawFormat = String(data.format || "");
+    const isMx1 = rawFormat === "mx1-style-v1";
+    const isPsr = rawFormat === "psr-style-v1";
+    const isLegacyFlat = !rawFormat && (data.patterns || data.styleName || data.meta);
+
+    if (!isMx1 && !isPsr && !isLegacyFlat) {
+      return {
+        ok: false,
+        error: `Formato no soportado: "${rawFormat || "desconocido"}". Se esperaba "mx1-style-v1".`
+      };
+    }
+
+    const metaSrc = data.meta && typeof data.meta === "object" ? data.meta : data;
+    const arrSrc = data.arrangement && typeof data.arrangement === "object" ? data.arrangement : data;
+    const mixerSrc = data.mixer && typeof data.mixer === "object" ? data.mixer : data;
+
+    const sectionBars = {};
+    MX1_SECTIONS.forEach((sec) => {
+      const rawBars = arrSrc.sectionBars?.[sec] ?? data.sectionBars?.[sec];
+      sectionBars[sec] = clampNum(rawBars, 1, 8, DEFAULT_SECTION_BARS[sec]);
+    });
+
+    const channelPrograms = normalizeChannelMap(
+      mixerSrc.channelPrograms ?? data.channelPrograms,
+      (ch, v) => clampNum(Math.round(Number(v)), 0, 127, DEFAULT_PROGRAMS[ch])
+    );
+
+    const channelBanks = normalizeChannelMap(
+      mixerSrc.channelBanks ?? data.channelBanks,
+      (_ch, v) => clampNum(Math.round(Number(v)), 0, 16383, 0)
+    );
+
+    const channelEditConfig = normalizeChannelMap(
+      mixerSrc.channelEditConfig ?? data.channelEditConfig,
+      (_ch, cfg) => ({
+        volume: clampNum(cfg?.volume, 0, 1.5, 0.95),
+        pan: clampNum(cfg?.pan, -1, 1, 0),
+        octaveShift: clampNum(Math.round(Number(cfg?.octaveShift ?? 0)), -2, 2, 0)
+      })
+    );
+
+    const channelRules = normalizeChannelMap(
+      mixerSrc.channelRules ?? data.channelRules,
+      (ch, r) => ({
+        ntr: ["root", "melody", "fixed"].includes(r?.ntr) ? r.ntr : (ch >= 15 ? "melody" : "root"),
+        ntt: ["chord", "melody", "bypass"].includes(r?.ntt) ? r.ntt : (ch >= 15 ? "melody" : "chord"),
+        followSlashBass: r?.followSlashBass !== undefined ? Boolean(r.followSlashBass) : ch === 11,
+        keepOctaveWindow: r?.keepOctaveWindow !== undefined ? Boolean(r.keepOctaveWindow) : true
+      })
+    );
+
+    const channelFx = normalizeChannelMap(
+      mixerSrc.channelFx ?? data.channelFx,
+      (_ch, fx) => ({
+        volume: clampNum(fx?.volume, 0, 1.5, 1.0),
+        attack: clampNum(fx?.attack, 0, 0.5, 0.005),
+        release: clampNum(fx?.release, 0.01, 1.5, 0.14),
+        cutTail: Boolean(fx?.cutTail),
+        chorus: clampNum(fx?.chorus, 0, 1, 0.0),
+        comp: clampNum(fx?.comp, 0, 1, 0.45),
+        eq: clampNum(fx?.eq, -12, 12, 0),
+        delay: clampNum(fx?.delay, 0, 1, 0.0),
+        delayTime: clampNum(fx?.delayTime, 0.05, 0.9, 0.28),
+        delayFeedback: clampNum(fx?.delayFeedback, 0, 0.85, 0.35),
+        echo: clampNum(fx?.echo, 0, 1, 0.0),
+        reverb: clampNum(fx?.reverb, 0, 1, 0.0)
+      })
+    );
+
+    const channelSf2 = normalizeSf2Map(mixerSrc.channelSf2 ?? data.channelSf2);
+
+    const rawDrumVols = mixerSrc.drumNoteVolumes ?? data.drumNoteVolumes ?? {};
+    const drumNoteVolumes = {};
+    if (rawDrumVols && typeof rawDrumVols === "object") {
+      Object.entries(rawDrumVols).forEach(([note, vol]) => {
+        const n = Number(note);
+        if (Number.isFinite(n)) drumNoteVolumes[n] = clampNum(vol, 0, 1.5, 1.0);
+      });
+    }
+
+    const toChannelIdSet = (arr) =>
+      Array.from(new Set((Array.isArray(arr) ? arr : []).map(Number).filter((n) => MX1_CHANNELS.includes(n))));
+
+    const currentSection = MX1_SECTIONS.includes(metaSrc.currentSection)
+      ? metaSrc.currentSection
+      : "MAIN A";
+
+    const style = {
+      format: "mx1-style-v1",
+      exportedAt: typeof data.exportedAt === "string" ? data.exportedAt : new Date().toISOString(),
+      meta: {
+        styleId: metaSrc.styleId || data.styleId || null,
+        styleName: String(metaSrc.styleName || "Untitled MX1 Style").trim() || "Untitled MX1 Style",
+        tempo: clampNum(metaSrc.tempo, 40, 280, 120),
+        timeSignature: String(metaSrc.timeSignature || "4/4"),
+        currentSection,
+        currentChord: String(metaSrc.currentChord || "C").trim() || "C",
+        activePresetId: metaSrc.activePresetId ?? null,
+        activePackId: metaSrc.activePackId || null
+      },
+      arrangement: { sectionBars },
+      mixer: {
+        channelPrograms,
+        channelBanks,
+        channelEditConfig,
+        channelRules,
+        channelFx,
+        channelSf2,
+        drumNoteVolumes,
+        mutedChannels: toChannelIdSet(mixerSrc.mutedChannels ?? data.mutedChannels),
+        soloChannels: toChannelIdSet(mixerSrc.soloChannels ?? data.soloChannels)
+      },
+      patterns: normalizePatterns(data.patterns, sectionBars)
+    };
+
+    return {
+      ok: true,
+      style,
+      migratedFrom: isPsr ? "psr-style-v1" : (isLegacyFlat ? "legacy-snapshot" : null)
+    };
+  }
+
+  window.validateAndMigrateStyle = validateAndMigrateStyle;
+})();
